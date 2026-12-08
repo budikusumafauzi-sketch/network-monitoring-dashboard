@@ -140,7 +140,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: pipeline green on GitHub (or `BLOCKED-EXTERNAL: Actions unavailable` with all steps passing locally).
   Verify: Actions run link or local command log.
 
-- [ ] **T-022 Backup and restore scripts** · S · deps T-006
+- [x] **T-022 Backup and restore scripts** · S · deps T-006 — *Evidence (2026-12-08): added `scripts/backup.sh` (atomic temp-file + `gzip -t` + `.sha256` sidecar + 14 daily / 8 weekly retention pruning + `MYSQL_PWD` env-only auth + `--single-transaction --routines --triggers --set-gtid-purged=OFF --no-tablespaces` + optional `BACKUP_DOCKER_CONTAINER`) and `scripts/restore.sh` (identifier validation, gzip/sha256 check, refuses non-empty target with exit `2` unless `--force` which takes mandatory pre-restore safety backup first). Live MySQL 8 drill: backed up `noc_demo` (`6968` B, `1s`), restored into empty `noc_restore_test` (`13` tables, `8s`), `ROWCOUNT_MISMATCH=0` across all 13 tables (`Users:4, Devices:9, DeviceGroups:4, MonitoredSubnets:5, NotificationChannels:4, SystemSettings:46, AuditLogs:18, SequelizeMeta:5, Alerts/CollectorSources/CredentialProfiles/MonitoringLogs/RefreshTokens:0`), refused non-empty without `--force` (`exit 2`), `--force` created pre-restore backup (`6980` B) and restored (`3s`), scratch DB & temp files cleaned.*
   Refs: R-INF-13, R-DB-12, SCHEMA §15, P-29.
   Do: `scripts/backup.sh`, `scripts/restore.sh` (refuse non-empty target); secrets from env only.
   AC: backup → restore into scratch DB → row counts equal.
