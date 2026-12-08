@@ -22,6 +22,15 @@ const {
   readIcmpSettings,
   getIcmpStats,
 } = require('./src/collectors/icmp');
+const {
+  probeCapabilities,
+  discoverInterfaces,
+  pollSnmpCounters,
+  pollDeviceMetrics,
+  fanOutSnmpCycle,
+  readSnmpSettings,
+  getSnmpStats,
+} = require('./src/collectors/snmp');
 const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
@@ -144,9 +153,11 @@ async function startWorker() {
   /** @type {import('bullmq').Worker[]} */
   const workers = [];
   let icmpCfg = await readIcmpSettings(models);
+  let snmpCfg = await readSnmpSettings(models);
 
   async function syncSchedulers() {
     icmpCfg = await readIcmpSettings(models);
+    snmpCfg = await readSnmpSettings(models);
     if (env.DATA_MODE !== 'live') return;
     const icmpQueue = queues.get('icmp-probe');
     await upsertScheduler(
@@ -155,6 +166,28 @@ async function startWorker() {
       'icmp-fanout',
       { every: icmpCfg.intervalSec * 1000 },
       { name: 'fanout', data: { intervalSec: icmpCfg.intervalSec } }
+    );
+    const snmpQueue = queues.get('snmp-poll');
+    await upsertScheduler(
+      snmpQueue,
+      env.DATA_MODE,
+      'snmp-fast-fanout',
+      { every: snmpCfg.fastIntervalSec * 1000 },
+      { name: 'fanout', data: { pollClass: 'fast', intervalSec: snmpCfg.fastIntervalSec } }
+    );
+    await upsertScheduler(
+      snmpQueue,
+      env.DATA_MODE,
+      'snmp-normal-fanout',
+      { every: snmpCfg.normalIntervalSec * 1000 },
+      { name: 'fanout', data: { pollClass: 'normal', intervalSec: snmpCfg.normalIntervalSec } }
+    );
+    await upsertScheduler(
+      snmpQueue,
+      env.DATA_MODE,
+      'snmp-probe-fanout',
+      { every: snmpCfg.probeIntervalSec * 1000 },
+      { name: 'fanout', data: { pollClass: 'probe', intervalSec: snmpCfg.probeIntervalSec } }
     );
   }
 
@@ -212,6 +245,73 @@ async function startWorker() {
       { env, connection: bullConn, log }
     );
     workers.push(icmpWorker);
+
+    const snmpQueue = queues.get('snmp-poll');
+    const snmpWorker = createWorker(
+      'snmp-poll',
+      async (job) => {
+        if (!snmpCfg.enabled) return { skipped: true, reason: 'snmpv3_disabled' };
+        if (job.name === 'fanout') {
+          const out = await fanOutSnmpCycle({
+            models,
+            queue: snmpQueue,
+            pollClass: job.data.pollClass || 'normal',
+            intervalSec: job.data.intervalSec || snmpCfg.normalIntervalSec,
+          });
+          await recordCollectorHeartbeat({
+            models,
+            collectorType: 'snmp',
+            instanceId,
+            status: 'running',
+            stats: { ...getSnmpStats(), last_queued: out.queued, bucket: out.bucket },
+          }).catch(() => {});
+          return out;
+        }
+        const dev = await models.Device.findByPk(job.data.deviceId, { raw: true });
+        if (!dev || !dev.is_monitored || !dev.snmp_enabled || !dev.credential_profile_id) {
+          return { skipped: true };
+        }
+        const now = job.data.bucketTs ? new Date(job.data.bucketTs) : new Date();
+        if (job.name === 'probe' || job.data.pollClass === 'probe') {
+          const res = await probeCapabilities({ models, env, device: dev, now });
+          if (res.ok) await discoverInterfaces({ models, env, device: dev, now });
+          await recordCollectorHeartbeat({
+            models,
+            collectorType: 'snmp',
+            instanceId,
+            status: 'running',
+            lastDataAt: res.ok ? new Date() : undefined,
+            lastError: res.error || null,
+            stats: getSnmpStats(),
+          }).catch(() => {});
+          return { ok: res.ok, snmp: res.capabilities.snmp };
+        }
+        const pollClass = job.data.pollClass === 'fast' ? 'fast' : 'normal';
+        const ctrRes = await pollSnmpCounters({
+          models,
+          redis: stateRedis,
+          env,
+          device: dev,
+          pollClass,
+          now,
+        });
+        let metRes = null;
+        if (pollClass === 'normal') {
+          metRes = await pollDeviceMetrics({ models, redis: stateRedis, env, device: dev, now });
+        }
+        await recordCollectorHeartbeat({
+          models,
+          collectorType: 'snmp',
+          instanceId,
+          status: 'running',
+          lastDataAt: new Date(),
+          stats: getSnmpStats(),
+        }).catch(() => {});
+        return { counters: ctrRes.written, metrics: metRes ? metRes.written : 0 };
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(snmpWorker);
 
     const notifyWorker = createWorker(
       'notify',
