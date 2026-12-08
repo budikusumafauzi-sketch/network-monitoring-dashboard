@@ -2,6 +2,7 @@
 // @ts-check
 
 const { DataTypes } = require('sequelize');
+const { DATA_SOURCE_VALUES } = require('./telemetry');
 
 const RULE_TYPE_VALUES = [
   'device_down',
@@ -126,7 +127,45 @@ function defineEventModels(sequelize) {
     { tableName: 'OutboxEvents', timestamps: false, underscored: true }
   );
 
-  return { AlertRule, Alert, AlertEvent, OutboxEvent };
+  const EventLog = sequelize.define(
+    'EventLog',
+    {
+      id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
+      device_id: { type: DataTypes.INTEGER, allowNull: true },
+      source_type: {
+        type: DataTypes.ENUM('syslog', 'application', 'monitor', 'alert_engine', 'system', 'topology'),
+        allowNull: false,
+        defaultValue: 'system',
+      },
+      severity: {
+        type: DataTypes.ENUM('critical', 'warning', 'info'),
+        allowNull: false,
+        defaultValue: 'info',
+      },
+      syslog_facility: { type: DataTypes.TINYINT, allowNull: true },
+      syslog_severity: { type: DataTypes.TINYINT, allowNull: true },
+      hostname: { type: DataTypes.STRING(255), allowNull: true },
+      source_ip: { type: DataTypes.STRING(45), allowNull: true },
+      app_name: { type: DataTypes.STRING(64), allowNull: true },
+      event_class: { type: DataTypes.STRING(32), allowNull: false, defaultValue: 'system' },
+      message: { type: DataTypes.TEXT, allowNull: false },
+      raw_payload: { type: DataTypes.JSON, allowNull: true },
+      trace_id: { type: DataTypes.CHAR(32), allowNull: true },
+      alert_id: { type: DataTypes.INTEGER, allowNull: true },
+      occurrence_count: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 1 },
+      occurred_at: { type: DataTypes.DATE(3), allowNull: false },
+      ingested_at: { type: DataTypes.DATE(3), allowNull: false, defaultValue: DataTypes.NOW },
+      dedup_hash: { type: DataTypes.STRING.BINARY, allowNull: false, unique: true },
+      data_source: {
+        type: DataTypes.ENUM(...DATA_SOURCE_VALUES),
+        allowNull: false,
+        defaultValue: 'system',
+      },
+    },
+    { tableName: 'EventLogs', timestamps: false, underscored: true }
+  );
+
+  return { AlertRule, Alert, AlertEvent, OutboxEvent, EventLog };
 }
 
 module.exports = { defineEventModels, RULE_TYPE_VALUES };

@@ -30,7 +30,7 @@ function initModels(sequelize) {
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
   const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup } = telemetry;
-  const { AlertRule, Alert, AlertEvent, OutboxEvent } = events;
+  const { AlertRule, Alert, AlertEvent, OutboxEvent, EventLog } = events;
 
   // Auth & audit associations
   User.hasMany(RefreshToken, { foreignKey: 'user_id', as: 'refreshTokens', onDelete: 'CASCADE' });
@@ -139,6 +139,11 @@ function initModels(sequelize) {
   AlertEvent.belongsTo(User, { foreignKey: 'actor_user_id', as: 'actor', onDelete: 'SET NULL' });
   AlertEvent.belongsTo(NotificationChannel, { foreignKey: 'channel_id', as: 'channel', onDelete: 'SET NULL' });
 
+  Device.hasMany(EventLog, { foreignKey: 'device_id', as: 'eventLogs', onDelete: 'SET NULL' });
+  EventLog.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'SET NULL' });
+  Alert.hasMany(EventLog, { foreignKey: 'alert_id', as: 'eventLogs', onDelete: 'SET NULL' });
+  EventLog.belongsTo(Alert, { foreignKey: 'alert_id', as: 'alert', onDelete: 'SET NULL' });
+
   const models = {
     sequelize,
     User,
@@ -158,6 +163,7 @@ function initModels(sequelize) {
     Alert,
     AlertEvent,
     OutboxEvent,
+    EventLog,
     SystemSetting,
     NotificationChannel,
     CollectorSource,

@@ -33,6 +33,7 @@ const {
 } = require('./src/collectors/snmp');
 const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
 const { runRollupCycle } = require('./src/services/aggregation');
+const { ingestSyslogBatch } = require('./src/collectors/syslog');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
@@ -359,6 +360,18 @@ async function startWorker() {
       { env, connection: bullConn, log }
     );
     workers.push(aggregateWorker);
+
+    const ingestEventsWorker = createWorker(
+      'ingest-events',
+      async (job) => {
+        if (job.name === 'syslog-batch' && Array.isArray(job.data?.batch)) {
+          return ingestSyslogBatch({ sequelize, models, redis: stateRedis, env, batch: job.data.batch });
+        }
+        return { skipped: true };
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(ingestEventsWorker);
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1m', { every: 60000 }, { name: 'rollup', data: { resolution: '1m' } });
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-5m', { every: 300000 }, { name: 'rollup', data: { resolution: '5m' } });
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1h', { every: 900000 }, { name: 'rollup', data: { resolution: '1h' } });
