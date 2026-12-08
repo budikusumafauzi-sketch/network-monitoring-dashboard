@@ -211,6 +211,29 @@ async function withTxRetry(fn, opts = {}) {
   throw new Error('withTxRetry exhausted');
 }
 
+const SAFE_SQL_IDENT = /^[a-zA-Z0-9_]+$/;
+const SAFE_PRIV_LIST = /^(SELECT|INSERT|UPDATE|DELETE)(,\s*(SELECT|INSERT|UPDATE|DELETE))*$/;
+
+/**
+ * Grant table-level DML privileges to the least-privilege app account during migrations.
+ * Ensures `AuditLogs` only ever receives `SELECT, INSERT` (R-SEC-20) without requiring SUPER.
+ * No-op when running with a single account (e.g., CI root user).
+ * @param {import('sequelize').QueryInterface} qi
+ * @param {string} table
+ * @param {string} [privs]
+ */
+async function grantAppTable(qi, table, privs = 'INSERT, UPDATE, DELETE') {
+  const appUser = process.env.DB_USER;
+  const migUser = process.env.DB_MIGRATE_USER;
+  if (!appUser || !migUser || appUser === migUser || appUser.toLowerCase() === 'root') {
+    return;
+  }
+  if (!SAFE_SQL_IDENT.test(table) || !SAFE_SQL_IDENT.test(appUser) || !SAFE_PRIV_LIST.test(privs)) {
+    throw new Error(`Unsafe grant arguments for table=${table}`);
+  }
+  await qi.sequelize.query(`GRANT ${privs} ON \`${table}\` TO '${appUser}'@'%'`);
+}
+
 const exportsObj = {
   getSequelize,
   closeSequelize,
@@ -219,6 +242,7 @@ const exportsObj = {
   getPoolStats,
   withTxRetry,
   isRetryableDbError,
+  grantAppTable,
 };
 
 // Lazy getters for sequelize-cli (supports `--env demo`, `--env live`, or default NODE_ENV).

@@ -6,6 +6,8 @@
  * the exact same forward migration chain (M-002..M-015) per SCHEMA §11.
  */
 
+const { grantAppTable } = require('../src/config/database');
+
 async function tableExists(qi, name) {
   const tables = await qi.showAllTables();
   const normalized = tables.map((t) => (typeof t === 'string' ? t : Object.values(t)[0]));
@@ -197,6 +199,10 @@ module.exports = {
         }
       );
       await ensureIndex(qi, 'Alerts', ['device_id'], 'idx_alerts_device_id');
+    }
+
+    for (const tbl of ['Users', 'Devices', 'MonitoringLogs', 'Alerts']) {
+      await grantAppTable(qi, tbl, 'INSERT, UPDATE, DELETE');
     }
   },
 

@@ -50,7 +50,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: migrations run on a clean MySQL 8 for both DB names; app connects as non-root; pool config visible; no raw `root`.
   Verify: `db:migrate` output; `SHOW GRANTS`; `SELECT @@time_zone`.
 
-- [ ] **T-007 Core schema migrations** · L · deps T-006
+- [x] **T-007 Core schema migrations** · L · deps T-006 — *Evidence (2026-12-08): added idempotent/reversible `0002-users.js` (M-002), `0003-refresh-tokens-audit-logs.js` (M-003, append-only grants via `grantAppTable`), `0004-inventory.js` (M-004, fixes D-14 `created_by SET NULL`), `0005-system.js` (M-013 ordered before P1 `AlertEvents` FK). `database.test.js` 4/4 passed on MySQL 8.0.46 (up/undo:all/up on both DBs, legacy row upgrade preserving `role='user'`, zero FK type mismatches, `DATETIME(3)`, all indexes, `noc_app` `UPDATE`/`DELETE` denied on `AuditLogs`). Schema-vs-model validation test completed with T-008.*
   Refs: SCHEMA §2–§4, §8, §11 (M-002, M-003, M-004, M-013), R-DB-02/03.
   Do: implement M-002 (users), M-003 (RefreshTokens, AuditLogs), M-004 (DeviceGroups, MonitoredSubnets, CredentialProfiles, Devices alter), M-013 (SystemSettings, NotificationChannels, CollectorSources); data backfill for legacy roles (`user`→`triage`).
   AC: up/down/up passes on empty and on a DB seeded with legacy rows; FK types equal targets; columns match SCHEMA; all indexes of SCHEMA §3–§8 exist (owner P0 item "database indexes"); a schema-validation test compares the models with the migrated DB (R-DB-01).

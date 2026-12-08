@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 8 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 9 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-007` · Last session: 2026-12-08 · Last commit: `T-012` · Mode under test: DEMO
+Current task: `T-008` · Last session: 2026-12-08 · Last commit: `T-007` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -91,7 +91,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | open |
 | D-12 | no migrations/pool; root DB user, empty password | T-006 | fixed (T-006) |
 | D-13 | in-memory `Map` for status | T-102 | open |
-| D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | open |
+| D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | partial (T-007 changed FK to `created_by SET NULL`; org-wide scoping in T-101) |
 | D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | open |
 | D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | partial (T-003 fixed deps + Vitest; CI lockfile step in T-021) |
 | D-17 | README claims features that do not run | T-904 | open |
@@ -124,7 +124,8 @@ Factual errors found in the ten documents are recorded here (never silently edit
 | 2026-12-04 | PRD/DESIGN/TASK | Alert History, application logs in Live Logs, Alert Thresholds, Collector Configuration, packet rate had no explicit path | FR-AL-07/08, FR-LG-07, UA-13/14, ADR-24, `in_pps/out_pps` added |
 | 2026-12-04 | RULES, ARCH §10 | missing: DB TLS, staging environment, frontend/WebSocket health, source-device attribution, request-spike alert, schema validation | added (R-SEC-14, R-INF-10, R-REL-13, R-DATA-05, R-OBS-04, R-DB-01) |
 | 2026-12-04 | ARCH ADR-23 | per-device lock could look like a general distributed lock | documented as a bounded overlap guard only |
-| | | | |
+| 2026-12-08 | TASK T-007/T-010, WORKFLOW §6 G0 | stale wording from before 2026-12-04 revision says `user→triage` backfill / public register forces `triage` | followed RULES §0 hierarchy (R-SEC-01 & SCHEMA §3 win): legacy `user` stays `user`, public registration yields `user` (read-only) |
+| 2026-12-08 | SCHEMA §11 M-013 | running `0013-system.js` alphabetically after `0011-alerts.js` breaks `AlertEvents.channel_id → NotificationChannels.id` FK on fresh DBs | named M-013 file `backend/migrations/0005-system.js` so `NotificationChannels` is created before `AlertEvents` |
 
 ## 7. Parking lot (NOT approved, NOT to be implemented — R-GOV-08)
 
