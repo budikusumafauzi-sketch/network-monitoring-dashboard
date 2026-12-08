@@ -1,7 +1,9 @@
-const app = require("./app"); // 🔥 PAKAI app.js
+'use strict';
 
-const PORT = 5000;
+const { getEnv } = require('./src/config/env');
+const env = getEnv();
+const app = require('./app');
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(env.PORT, () => {
+  process.stdout.write(`Server running on port ${env.PORT} (mode=${env.DATA_MODE})\n`);
 });

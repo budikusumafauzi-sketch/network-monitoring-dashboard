@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 3 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 4 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-004` · Last session: 2026-12-08 · Last commit: `T-003` · Mode under test: DEMO
+Current task: `T-005` · Last session: 2026-12-08 · Last commit: `T-004` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -77,7 +77,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | ID | Defect | Fix task | Status |
 |---|---|---|---|
 | D-01 | `node_modules` committed (14,943 files) | T-002 | fixed (T-002) |
-| D-02 | `backend/.env` committed | T-002, T-004 | partial (removed T-002; env validation in T-004) |
+| D-02 | `backend/.env` committed | T-002, T-004 | fixed (T-002 removed; T-004 Zod env guard + `gen-secrets.sh`) |
 | D-03 | `startMonitoring()` never called | T-102 | open |
 | D-04 | device controller stubs, hardcoded data | T-101 | open |
 | D-05 | `GET /api/devices` unauthenticated | T-011 | open |

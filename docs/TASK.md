@@ -32,7 +32,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: `npm run lint && npm test` pass in both packages; scripts documented.
   Verify: command output.
 
-- [ ] **T-004 Configuration and secrets generation** · M · deps T-003
+- [x] **T-004 Configuration and secrets generation** · M · deps T-003 — *Evidence (2026-12-08): `backend/src/config/env.js` (Zod 4.6.7 fail-fast + weak-secret/root/CORS guards), `backend/src/utils/crypto.js` (AES-256-GCM keyring), root `.env.example`, `scripts/gen-secrets.sh` (tested via Git Bash, output git-ignored, zero secrets printed), removed legacy `.env.example` files. `npm test` 13/13 passed, `npm run lint` clean, bad env `node server.js` exit 1.*
   Refs: R-INF-11, R-SEC-07, ARCH §10 env groups, D-02.
   Do: `config/env.js` (Zod, fail fast, mode-aware DB names); root `.env.example` listing every variable (required vs optional); production guard rejecting weak/short `JWT_SECRET`; `scripts/gen-secrets.sh` (writes `.env` and `DOKUMEN INFORMASI/_local/secrets.generated.md`, git-ignored); remove hardcoded ports.
   AC: invalid/missing env → process exits with a clear list; tests cover guard; `.env.example` contains no real secret.

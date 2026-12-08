@@ -1,0 +1,132 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { parseEnv } = require('../../src/config/env');
+const { parseKeyring, encrypt, decrypt, sha256Hex, dedupHash16, hmacSha256Hex, safeEqual } = require('../../src/utils/crypto');
+
+const validKey1 = crypto.randomBytes(32).toString('base64');
+const validKey2 = crypto.randomBytes(32).toString('base64');
+
+function baseEnv(overrides = {}) {
+  return {
+    NODE_ENV: 'development',
+    DATA_MODE: 'demo',
+    DB_HOST: '127.0.0.1',
+    DB_NAME: 'noc_live',
+    DB_NAME_DEMO: 'noc_demo',
+    DB_USER: 'noc_app',
+    DB_PASSWORD: 'StrongDbPassword123!',
+    REDIS_URL: 'redis://127.0.0.1:6379',
+    JWT_SECRET: 'a'.repeat(48),
+    APP_ENCRYPTION_KEY: `k1:${validKey1}`,
+    LOG_ANON_SALT: 's'.repeat(24),
+    CORS_ORIGINS: 'https://localhost',
+    ...overrides,
+  };
+}
+
+describe('config/env parseEnv', () => {
+  it('parses valid demo config and selects demo DB & Redis DB 1', () => {
+    const env = parseEnv(baseEnv());
+    expect(env.DATA_MODE).toBe('demo');
+    expect(env.activeDbName).toBe('noc_demo');
+    expect(env.activeRedisDb).toBe(1);
+    expect(env.redisPrefix).toBe('demo');
+    expect(env.PORT).toBe(5000);
+    expect(env.ACCESS_TTL_MIN).toBe(15);
+    expect(env.corsOriginList).toEqual(['https://localhost']);
+    expect(env.encryptionKeyring.activeKid).toBe('k1');
+  });
+
+  it('selects live DB & Redis DB 0 when DATA_MODE=live', () => {
+    const env = parseEnv(baseEnv({ DATA_MODE: 'live', NODE_ENV: 'production' }));
+    expect(env.activeDbName).toBe('noc_live');
+    expect(env.activeRedisDb).toBe(0);
+    expect(env.COOKIE_SECURE).toBe(true);
+  });
+
+  it('rejects missing required fields', () => {
+    expect(() => parseEnv({})).toThrow();
+  });
+
+  it('always rejects leaked/weak JWT_SECRET values such as supersecret', () => {
+    expect(() => parseEnv(baseEnv({ JWT_SECRET: 'supersecret' }))).toThrow(/weak|leaked/i);
+    expect(() => parseEnv(baseEnv({ JWT_SECRET: 'changeme' }))).toThrow(/weak|leaked/i);
+  });
+
+  it('rejects JWT_SECRET shorter than 32 bytes in production and staging', () => {
+    expect(() =>
+      parseEnv(baseEnv({ NODE_ENV: 'production', JWT_SECRET: 'short-but-over-16-chars' }))
+    ).toThrow(/32 bytes/i);
+    expect(() =>
+      parseEnv(baseEnv({ APP_ENV: 'staging', JWT_SECRET: 'short-but-over-16-chars' }))
+    ).toThrow(/32 bytes/i);
+  });
+
+  it('rejects root DB user and short DB password in production', () => {
+    expect(() => parseEnv(baseEnv({ NODE_ENV: 'production', DB_USER: 'root' }))).toThrow(/root/i);
+    expect(() => parseEnv(baseEnv({ NODE_ENV: 'production', DB_PASSWORD: 'short' }))).toThrow(
+      /12 characters/i
+    );
+  });
+
+  it('rejects wildcard CORS_ORIGINS and identical live/demo DB names', () => {
+    expect(() => parseEnv(baseEnv({ CORS_ORIGINS: '*' }))).toThrow(/Wildcard/i);
+    expect(() =>
+      parseEnv(baseEnv({ DB_NAME: 'same_db', DB_NAME_DEMO: 'same_db' }))
+    ).toThrow(/differ/i);
+  });
+
+  it('rejects ACCESS_TTL_MIN > 15 (R-SEC-04)', () => {
+    expect(() => parseEnv(baseEnv({ ACCESS_TTL_MIN: '30' }))).toThrow();
+  });
+
+  it('rejects invalid APP_ENCRYPTION_KEY lengths', () => {
+    expect(() => parseEnv(baseEnv({ APP_ENCRYPTION_KEY: 'k1:dG9vc2hvcnQ=' }))).toThrow(/32 bytes/i);
+  });
+
+  it('root .env.example contains no real secrets', () => {
+    const text = fs.readFileSync(path.resolve(__dirname, '../../../.env.example'), 'utf8');
+    expect(text).not.toMatch(/supersecret/i);
+    expect(text).toMatch(/^JWT_SECRET=\s*$/m);
+    expect(text).toMatch(/^APP_ENCRYPTION_KEY=\s*$/m);
+    expect(text).toMatch(/^DB_PASSWORD=\s*$/m);
+    expect(text).toMatch(/^LOG_ANON_SALT=\s*$/m);
+  });
+});
+
+describe('utils/crypto AES-256-GCM keyring & hashes', () => {
+  it('round-trips encryption, supports key rotation, and detects tampering', () => {
+    const kr1 = parseKeyring(`k1:${validKey1}`);
+    const blob = encrypt('snmp-auth-secret-value', kr1);
+    expect(blob.startsWith('enc:v1:k1:')).toBe(true);
+    expect(blob).not.toContain('snmp-auth-secret-value');
+    expect(decrypt(blob, kr1)).toBe('snmp-auth-secret-value');
+
+    // Rotate to k2 as active while keeping k1 for decrypting legacy rows
+    const kr2 = parseKeyring(`k2:${validKey2},k1:${validKey1}`);
+    expect(kr2.activeKid).toBe('k2');
+    expect(decrypt(blob, kr2)).toBe('snmp-auth-secret-value');
+    const blob2 = encrypt('new-secret', kr2);
+    expect(blob2.startsWith('enc:v1:k2:')).toBe(true);
+    expect(decrypt(blob2, kr2)).toBe('new-secret');
+
+    // Tamper 1 byte in ciphertext
+    const parts = blob.split(':');
+    const rawCt = Buffer.from(parts[5], 'base64');
+    rawCt[0] ^= 0xff;
+    parts[5] = rawCt.toString('base64');
+    expect(() => decrypt(parts.join(':'), kr1)).toThrow();
+  });
+
+  it('computes sha256, 16-byte dedup hash, hmac, and safeEqual', () => {
+    expect(sha256Hex('abc')).toHaveLength(64);
+    expect(dedupHash16('evt-canonical')).toHaveLength(16);
+    const mac = hmacSha256Hex('k', 'payload');
+    expect(mac).toHaveLength(64);
+    expect(safeEqual(mac, mac)).toBe(true);
+    expect(safeEqual(mac, '0'.repeat(64))).toBe(false);
+  });
+});
