@@ -13,7 +13,7 @@
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1 | 22 (+1 fix) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0` (§2) |
-| P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
+| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
@@ -82,6 +82,8 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-021 | Document 2 `R-GOV-05` retained-major `npm audit --omit=dev` exceptions in CI gate: backend `bcrypt@5.1.1 -> @mapbox/node-pre-gyp@1.0.11 -> tar@6.2.1` (only fix is breaking `bcrypt@6.0.0`; `tar@8.1.5` tested and fails with `TypeError: extract needs input or file`; `tar` stripped from Docker runtime image) and frontend `react-router-dom@6.30.6` (only fix is breaking v7.18.7; SSR advisory inapplicable to client-only SPA) | Satisfies `R-SEC-22` (block fixable high/critical) without violating `R-GOV-05` (retain `bcrypt@5`, `react-router-dom@6`); CI fails closed on any other high/critical advisory | R-SEC-22, R-GOV-05, R-GOV-02 | applied |
 | 2026-12-08 | T-021 | Confirm OQ-20 test framework: `Vitest 2.1.9` confirmed for both backend (CommonJS via `globals: true`, `fileParallelism: false` for shared MySQL integration suite) and frontend (`jsdom@25.0.1` + Testing Library); no switch to Jest needed | Real MySQL 8 + Redis integration tests run cleanly (68/68 backend, 5/5 frontend) without needing `require()` mocking | OQ-20, R-TEST-01, R-TEST-11 | confirmed |
 | 2026-12-08 | T-fix-1 | Scope `mysql2@3.26.1` `dialectOptions.allowPublicKeyRetrieval = true` strictly to private/local `DB_HOST` (`127.0.0.1`, `localhost`, `::1`, `mysql`) when `DB_SSL=false` | `mysql2@3.26.1` blocks non-TLS RSA key retrieval on cold MySQL 8 boot (`caching_sha2_password`); scoping keeps remote hosts protected (requiring `DB_SSL=true`) while restoring cold Compose boot | R-SEC-14, R-GOV-02 | applied |
+| 2026-12-08 | T-fix-3 | Add `T-121 Subnet discovery and device auto-registration` to Phase P1 (after `T-109`, before `T-110…T-115`), adding `MonitoredSubnets.credential_profile_id` and `last_sweep_summary` plus `discovery.subnet_sweep_interval_min` (default `60`) | Explicit owner G0 `FEEDBACK` order (highest authority per RULES §0.1) | R-SEC-18, R-GOV-06, RULES §0.1 | in force |
+| 2026-12-08 | T-fix-4 | Standardize active rule-path references in `AGENTS.md`, `docs/WORKFLOW.md`, and `docs/TASK.md` to `.agents/rules/RULES.md` | Explicit owner G0 `FEEDBACK` order after moving root `RULES.md` in `T-001` | R-GOV-06, T-001, RULES §0.1 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 

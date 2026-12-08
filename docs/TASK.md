@@ -154,6 +154,10 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: owner G0 `FEEDBACK`, R-GOV-06, T-001.
   Do: update `AGENTS.md`, `docs/WORKFLOW.md`, and `docs/TASK.md` to reference `.agents/rules/RULES.md` consistently.
 
+- [x] **T-fix-3 Add `T-121 Subnet discovery and device auto-registration` to P1 backlog** · S · deps G0 — *Evidence (2026-12-08): inserted `T-121` into `docs/TASK.md` immediately after `T-109` (deps `T-101`, `T-104`, `T-109`, scheduled before `T-110..T-115` page tasks) with exact owner AC; updated `docs/TODO.md` §1 P1 task count (`21`) and §3 Decision Log.*
+  Refs: owner G0 `FEEDBACK`, R-SEC-18, R-GOV-06, R-DATA-04.
+  Do: register `T-121` in `docs/TASK.md` and update `docs/TODO.md` status board.
+
 **GATE G0** (WORKFLOW §6) — run the gate, record in `TODO.md` §Gates, write the checkpoint report, **STOP for owner review** (WORKFLOW §6a).
 
 ---
@@ -213,6 +217,12 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Do: LLDP/CDP discovery job; link upsert/aging; manual links and positions API; groups; link status/utilization; `GET /api/v1/topology`; topology events; discovery age tracking.
   AC: `lldpd` fixture creates correct link; stale link goes `down` after 3 cycles; manual link flagged `source='manual'`.
   Verify: integration tests.
+
+- [ ] **T-121 Subnet discovery and device auto-registration** · L · deps T-101, T-104, T-109 *(complete before PG-1…PG-6 page tasks T-110…T-115)*
+  Refs: owner G0 `FEEDBACK`, R-SEC-18, R-DATA-04/05/12, R-REL-04/05, R-SEC-20, SCHEMA §4, §9, P-04, P-05, P-30.
+  Do: migration adds `MonitoredSubnets.credential_profile_id` (nullable FK → `CredentialProfiles.id`, `ON DELETE SET NULL`) and `MonitoredSubnets.last_sweep_summary` (`JSON NULL`); `discovery`-queue job for each `MonitoredSubnet` that is enabled, discovery-enabled, and authorized (`authorized_by`/`authorized_at`/`authorization_note` set), triggered on add/enable and scheduled every `discovery.subnet_sweep_interval_min` (default `60`); bounded ICMP sweep (max `/22`, ≤ 50 hosts/s, concurrency ≤ 20, skip known IPs); for each responder run the SNMPv3 identity + capability probe using the subnet's credential profile and auto-create `Devices` (`discovery_source='discovered'`, `is_monitored=1`, `name=sysName` else IP, `device_type` inferred conservatively else `'server'` with an explanatory note, ICMP-only if no SNMP); unknown LLDP/CDP neighbors auto-registered only if their management IP falls inside an enabled authorized subnet; **never auto-delete** existing devices; record `AuditLogs` and Prometheus/internal discovery metrics; DEMO mode executes zero real sweeps.
+  AC: simulator `/28` with 3 `snmpd`-v3 + 2 ping-only hosts registers 5 devices once and 0 on re-run; a disabled or unauthorized CIDR receives zero probes.
+  Verify: integration tests with simulator/fake pinger + `snmpd` v3 fixture + idempotent re-run + unauthorized/disabled CIDR zero-probe assertion.
 
 - [ ] **T-110 Overview API and page (PG-1)** · L · deps T-105, T-107, T-109, T-019
   Refs: DESIGN §5 (OV-01…30), P-17/P-18.
