@@ -110,7 +110,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: unauthenticated connect rejected; cross-replica delivery works; flood test bounded.
   Verify: `socket.io-client` tests with two servers.
 
-- [ ] **T-017 Settings service and API** · L · deps T-013, T-016
+- [x] **T-017 Settings service and API** · L · deps T-013, T-016 — *Evidence (2026-12-08): added `src/services/settings.js` (full SCHEMA §9 Zod catalog + sensitivity presets + default alert rules + canonical-JSON HMAC-SHA256 checksum + parameterized `CAST(:json AS JSON)` upsert + worker sync check), `src/controllers/settings.js`, `src/routes/settings.js`, `seeders/initial.js`, mounted in `app.js`. `settings.test.js` 3/3 passed (idempotent initial seed, RBAC/validation guards incl. R-SEC-19 webhook check, atomic rev bump, audit log, tamper detection -> `Checksum mismatch`, live 2-process `worker.js` revision sync in ~1.1s <= 10s); lint clean.*
   Refs: SCHEMA §9, FR-ST-09, R-SEC-20, DESIGN ST-01…25 (backend part).
   Do: settings catalog (Zod) with defaults; `GET/PUT /api/v1/settings`, reset-to-defaults, audit listing; atomic save + revision bump + `AuditLogs`; publish revision to workers/collectors; cache by revision; `seeders/initial.js` (defaults + default alert rules + sensitivity presets); integrity checksum (HMAC) for ST-24.
   AC: invalid values rejected; revision increments once per save; workers observe the new revision ≤ 10 s; secrets never returned.

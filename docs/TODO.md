@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 16 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 17 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-017` · Last session: 2026-12-08 · Last commit: `T-016` · Mode under test: DEMO
+Current task: `T-018` · Last session: 2026-12-08 · Last commit: `T-017` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 

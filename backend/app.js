@@ -16,6 +16,7 @@ const { paginationQuery, checkRequest } = require('./src/middleware/validate');
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 const { createAuthRouter } = require('./src/routes/auth');
 const { createSystemRouter } = require('./src/routes/system');
+const { createSettingsRouter } = require('./src/routes/settings');
 const { serializeDevice } = require('./src/models');
 
 /**
@@ -67,6 +68,19 @@ function createApp(deps) {
 
   // Public auth endpoints (refresh/logout require X-Requested-With: noc CSRF header)
   app.use('/api/auth', createAuthRouter({ models, redis, env, authenticate: authMw, limiters }));
+
+  // Settings & Audit Trail API (T-017)
+  app.use(
+    '/api/v1/settings',
+    createSettingsRouter({
+      models,
+      redis,
+      env,
+      authenticate: authMw,
+      limiters,
+      getRealtime: deps.getRealtime,
+    })
+  );
 
   // Authenticated P0 core routes (expanded in T-014, T-017 and P1 T-101..T-110)
   app.get(
