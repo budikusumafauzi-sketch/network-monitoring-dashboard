@@ -15,6 +15,7 @@ const { authenticate, authorize } = require('./src/middleware/auth');
 const { paginationQuery, checkRequest } = require('./src/middleware/validate');
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 const { createAuthRouter } = require('./src/routes/auth');
+const { createSystemRouter } = require('./src/routes/system');
 const { serializeDevice } = require('./src/models');
 
 /**
@@ -50,6 +51,19 @@ function createApp(deps) {
   app.use(limiters.global);
 
   const authMw = authenticate({ models, redis, env });
+
+  // Health probes (/health/live, /health/ready), /api/meta, and authenticated /api/v1/platform/status
+  app.use(
+    createSystemRouter({
+      env,
+      sequelize: models.sequelize,
+      models,
+      redis,
+      authenticate: authMw,
+      checkQueue: deps.checkQueue,
+      getRealtimeState: deps.getRealtimeState,
+    })
+  );
 
   // Public auth endpoints (refresh/logout require X-Requested-With: noc CSRF header)
   app.use('/api/auth', createAuthRouter({ models, redis, env, authenticate: authMw, limiters }));

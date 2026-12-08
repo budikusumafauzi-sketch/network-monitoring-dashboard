@@ -92,7 +92,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: every route validates its inputs under the boundary rule (no field validated twice); `express-validator` still in `package.json` and used; invalid payloads → 400 with details.
   Verify: tests per route.
 
-- [ ] **T-014 Health, meta, graceful shutdown** · S · deps T-009, T-013
+- [x] **T-014 Health, meta, graceful shutdown** · S · deps T-009, T-013 — *Evidence (2026-12-08): added `src/platform/health.js` (`evaluateReadiness`, `readMeta`, idempotent `installShutdown`), `src/routes/system.js` (`/health/live`, `/health/ready`, `/api/meta`, auth `/api/v1/platform/status`), wired into `app.js` & `server.js` w/ `requestTimeout`. `health.test.js` 3/3 passed (200 NOMINAL when healthy; 503 DEGRADED when Redis down while MySQL serves; deterministic shutdown order exit 0); lint clean.*
   Refs: R-REL-08/13, P-28.
   Do: `/health/live`, `/health/ready` (DB, Redis, queue ping, worker/collector heartbeats), `/api/meta`, `/api/v1/platform/status` (`NOMINAL|DEGRADED|DOWN`), shutdown handler in `server.js`.
   AC: stopping Redis flips ready to 503 and status to `DEGRADED`/`DOWN` appropriately; SIGTERM exits cleanly < 30 s.
