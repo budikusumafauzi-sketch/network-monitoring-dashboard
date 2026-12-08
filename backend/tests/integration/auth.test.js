@@ -233,22 +233,33 @@ describe('integration: authentication, lockout, refresh rotation & reuse (T-010,
     const algNoneToken = `${unsignedHeader}.${unsignedBody}.`;
     expect(() => authService.verifyAccessToken(algNoneToken, env)).toThrow();
 
-    // One-time admin bootstrap
+    // One-time admin bootstrap (temporarily demote pre-existing admins if DB is already seeded)
+    const preAdmins = await models.User.findAll({ where: { role: 'admin' }, attributes: ['id'] });
+    const preAdminIds = preAdmins.map((u) => u.id);
+    if (preAdminIds.length > 0) {
+      await models.User.update({ role: 'operator' }, { where: { id: preAdminIds } });
+    }
     const adminEmail = `boot_${tag}@example.test`;
     createdEmails.push(adminEmail);
-    const createdAdmin = await authService.bootstrapAdmin(
-      { models },
-      { email: adminEmail, password: 'AdminBootstrap!Pass99', username: `boot_${tag}` }
-    );
-    expect(createdAdmin.role).toBe('admin');
-
-    // Second bootstrap attempt MUST fail 409 ADMIN_EXISTS
-    await expect(
-      authService.bootstrapAdmin(
+    try {
+      const createdAdmin = await authService.bootstrapAdmin(
         { models },
-        { email: `boot2_${tag}@example.test`, password: 'AdminBootstrap!Pass99' }
-      )
-    ).rejects.toMatchObject({ code: 'ADMIN_EXISTS' });
+        { email: adminEmail, password: 'AdminBootstrap!Pass99', username: `boot_${tag}` }
+      );
+      expect(createdAdmin.role).toBe('admin');
+
+      // Second bootstrap attempt MUST fail 409 ADMIN_EXISTS
+      await expect(
+        authService.bootstrapAdmin(
+          { models },
+          { email: `boot2_${tag}@example.test`, password: 'AdminBootstrap!Pass99' }
+        )
+      ).rejects.toMatchObject({ code: 'ADMIN_EXISTS' });
+    } finally {
+      if (preAdminIds.length > 0) {
+        await models.User.update({ role: 'admin' }, { where: { id: preAdminIds } });
+      }
+    }
 
     // Login & logout revokes session
     const lr = await request(app)

@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 20 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 21 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-021` · Last session: 2026-12-08 · Last commit: `T-020` · Mode under test: DEMO
+Current task: `T-022` · Last session: 2026-12-08 · Last commit: `T-021` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -74,7 +74,11 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-009 | Bind local dev Redis test container `noc-dev-redis` to `127.0.0.1:6380` in git-ignored `.env` (port `6379` held by unrelated `sentinel-redis`); Compose internal Redis port remains `6379` | Avoids modifying unrelated host containers while preserving fixed Compose ports | R-INF-12, R-GOV-02 | applied |
 | 2026-12-08 | T-009 | Use explicit `modeKey(mode, ...)` prefix helper instead of ioredis global `keyPrefix` | Keeps one connection config compatible with BullMQ (which forbids `keyPrefix`) and `rate-limit-redis` | R-DATA-02, R-REL-04, ARCH §6.1 | applied |
 | 2026-12-08 | T-020 | Set Redis `--maxmemory-policy noeviction` (with bounded TTLs on all cache keys) instead of `allkeys-lru` on the shared instance | BullMQ explicitly requires `noeviction` so active jobs/locks are never evicted under memory pressure; cache keys carry short TTLs (3–30 s) | R-REL-04, R-GOV-02 | applied |
-| 2026-12-08 | T-020 | Use `nginxinc/nginx-unprivileged:1.27-alpine` (UID 101, ports 8080/8443 mapped to host 80/443) for `web` | Enables non-root execution with `cap_drop: [ALL]` and `read_only: true` rootfs | R-SEC-23, R-INF-05 | applied |
+| 2026-12-08 | T-020 | Use `nginxinc/nginx-unprivileged:1.27-alpine` (UID 101, ports 8080/8443 mapped to host 80/443) for `web` | Enables non-root execution with `cap_drop: [ALL]` and `read_only: true` rootfs | R-SEC-23, R-INF-05 | superseded (T-021) |
+| 2026-12-08 | T-021 | Upgrade `web` base image to `nginxinc/nginx-unprivileged:alpine-slim` (`nginx/1.31.7`, Alpine 3.24.2) + `apk upgrade --no-cache`, and strip global `npm`/`corepack`/`yarn` + install-time-only `node_modules/tar` from `noc-backend:local` runtime stage (with build-time `bcrypt` self-test) | `1.27-alpine` had 78 fixable Trivy HIGH/CRITICAL OS CVEs (EOL Alpine 3.21.3); upgraded images achieve `0 HIGH, 0 CRITICAL` in Trivy while preserving `bcrypt@5` major (`R-GOV-05`) | R-SEC-22, R-SEC-23, R-GOV-05 | applied |
+| 2026-12-08 | T-021 | Pin `"overrides": { "ws": "^8.23.1" }` in `backend/package.json` and `frontend/package.json` | Eliminates nested `ws@8.21.3` inside `engine.io-client` (`GHSA-37g9-w4hg-h9qr`, high) without downgrading `socket.io-client@4.8.4` | R-SEC-22, R-GOV-05 | applied |
+| 2026-12-08 | T-021 | Document 2 `R-GOV-05` retained-major `npm audit --omit=dev` exceptions in CI gate: backend `bcrypt@5.1.1 -> @mapbox/node-pre-gyp@1.0.11 -> tar@6.2.1` (only fix is breaking `bcrypt@6.0.0`; `tar@8.1.5` tested and fails with `TypeError: extract needs input or file`; `tar` stripped from Docker runtime image) and frontend `react-router-dom@6.30.6` (only fix is breaking v7.18.7; SSR advisory inapplicable to client-only SPA) | Satisfies `R-SEC-22` (block fixable high/critical) without violating `R-GOV-05` (retain `bcrypt@5`, `react-router-dom@6`); CI fails closed on any other high/critical advisory | R-SEC-22, R-GOV-05, R-GOV-02 | applied |
+| 2026-12-08 | T-021 | Confirm OQ-20 test framework: `Vitest 2.1.9` confirmed for both backend (CommonJS via `globals: true`, `fileParallelism: false` for shared MySQL integration suite) and frontend (`jsdom@25.0.1` + Testing Library); no switch to Jest needed | Real MySQL 8 + Redis integration tests run cleanly (68/68 backend, 5/5 frontend) without needing `require()` mocking | OQ-20, R-TEST-01, R-TEST-11 | confirmed |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 
@@ -95,7 +99,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-13 | in-memory `Map` for status | T-102 | open |
 | D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | partial (T-007 changed FK to `created_by SET NULL`; org-wide scoping in T-101) |
 | D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | fixed (T-002 duplicates removed; T-019 TS router/shell + in-memory auth, 0 storage hits) |
-| D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | partial (T-003 fixed deps + Vitest; CI lockfile step in T-021) |
+| D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | fixed (T-003 fixed deps + Vitest; T-021 CI pipeline, license/audit gates, Trivy-clean images) |
 | D-17 | README claims features that do not run | T-904 | open |
 | D-18 | raw `error.message` returned to clients | T-012 | fixed (T-012) |
 | D-19 | validation only on 3 routes; no body schemas | T-013 | fixed (T-013) |
@@ -108,6 +112,7 @@ The agent never asks about these. Each row names the exact owner action; the sam
 | ID | Task | Type | Missing item / finding | Owner action when convenient | Honest UI state meanwhile | Status |
 |---|---|---|---|---|---|---|
 | BLK-01 | T-020 | BLOCKED-EXTERNAL | Production domain name & CA-signed TLS certificate (`server.crt`/`server.key`) | Provide CA/Let's Encrypt cert & key in `infra/nginx/certs/` (or mount path in `.env.production`) before exposing externally | Dev self-signed SAN cert serves `https://localhost` cleanly | open |
+| BLK-02 | T-021 | BLOCKED-EXTERNAL | Remote GitHub Actions run (`origin/master` does not yet contain local rebuild commits) | Push `master` and tags (`git push origin master --tags`) after reviewing checkpoints, then open GitHub Actions → `CI` workflow | All CI steps passed locally (`TRIVY_BE=0`, `TRIVY_WEB=0`, `SECRET_SCAN=0`, 68 BE + 5 FE tests green) | open |
 
 Likely entries to watch for: DESIGN MASTER images absent (T-118) · Linux host/real device for ICMP/SNMP/syslog/flow/LLDP tests (T-119) · SMTP, Slack, PagerDuty credentials (T-103) · S3 bucket (T-203) · TLS certificate/domain (T-020, T-210) · GitHub Actions/remote host access (T-021, T-207).
 

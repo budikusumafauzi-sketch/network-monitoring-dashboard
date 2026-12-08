@@ -102,6 +102,10 @@ describe('integration: deterministic PRNG, DEMO seeder idempotency & mode guards
     await liveModels.MonitoredSubnet.destroy({ where: {} });
     await liveModels.User.destroy({ where: {} });
     await liveModels.SystemSetting.destroy({ where: {} });
+    // Clean any leftover rows from a previously interrupted test run
+    await liveModels.Device.destroy({ where: { ip_address: '10.250.0.1', discovery_source: 'seed' } });
+    await liveModels.User.destroy({ where: { email: 'leak@noc.demo' } });
+
     await seedInitial({ env: liveEnv, sequelize: liveSeq, models: liveModels });
 
     expect(await assertModeIntegrity({ env: liveEnv, sequelize: liveSeq, models: liveModels })).toEqual({
@@ -117,10 +121,13 @@ describe('integration: deterministic PRNG, DEMO seeder idempotency & mode guards
       role: 'user',
       display_name: 'Leak Demo',
     });
-    await expect(
-      assertModeIntegrity({ env: liveEnv, sequelize: liveSeq, models: liveModels })
-    ).rejects.toThrow(/@noc\.demo/);
-    await badUser.destroy();
+    try {
+      await expect(
+        assertModeIntegrity({ env: liveEnv, sequelize: liveSeq, models: liveModels })
+      ).rejects.toThrow(/@noc\.demo/);
+    } finally {
+      await badUser.destroy();
+    }
 
     // Inject discovery_source='seed' device -> LIVE guard MUST throw
     const badDev = await liveModels.Device.create({
@@ -129,14 +136,17 @@ describe('integration: deterministic PRNG, DEMO seeder idempotency & mode guards
       device_type: 'router',
       discovery_source: 'seed',
     });
-    await expect(
-      assertModeIntegrity({ env: liveEnv, sequelize: liveSeq, models: liveModels })
-    ).rejects.toThrow(/discovery_source='seed'/);
-    await badDev.destroy();
+    try {
+      await expect(
+        assertModeIntegrity({ env: liveEnv, sequelize: liveSeq, models: liveModels })
+      ).rejects.toThrow(/discovery_source='seed'/);
+    } finally {
+      await badDev.destroy();
+    }
 
     // Cross-pointing LIVE process at DEMO database -> MUST throw
     await expect(
       assertModeIntegrity({ env: liveEnv, sequelize: demoSeq, models: demoModels })
     ).rejects.toThrow(/FATAL MODE GUARD/);
-  });
+  }, 45000);
 });

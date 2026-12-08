@@ -8,7 +8,10 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:alpine-slim AS runtime
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY infra/nginx/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build --chown=101:101 /app/dist /usr/share/nginx/html
 

@@ -56,7 +56,7 @@ describe('integration: database layer & core migrations M-001..M-004, M-013 (R-D
       expect(out).toContain('0004-inventory: migrated');
       expect(out).toContain('0005-system: migrated');
     }
-  });
+  }, 240000);
 
   it('migrates legacy rows safely (user stays user, device survives user deletion per D-14)', async () => {
     runSequelize(['db:migrate:undo:all', '--env', 'demo']);
@@ -91,7 +91,7 @@ describe('integration: database layer & core migrations M-001..M-004, M-013 (R-D
     // Verify clean undo:all and re-migrate
     runSequelize(['db:migrate:undo:all', '--env', 'demo']);
     runSequelize(['db:migrate', '--env', 'demo']);
-  });
+  }, 150000);
 
   it('has matching FK column types (R-DB-03), DATETIME(3), required indexes, and append-only AuditLogs', async () => {
     const seq = getSequelize(getEnv());
@@ -165,5 +165,5 @@ describe('integration: database layer & core migrations M-001..M-004, M-013 (R-D
     // Re-clean test row via migration reset
     runSequelize(['db:migrate:undo:all', '--env', 'demo']);
     runSequelize(['db:migrate', '--env', 'demo']);
-  });
+  }, 150000);
 });

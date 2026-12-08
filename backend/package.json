@@ -51,6 +51,9 @@
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
+  "overrides": {
+    "ws": "^8.23.1"
+  },
   "devDependencies": {
     "@vitest/coverage-v8": "2.1.9",
     "eslint": "^8.57.1",

@@ -103,7 +103,7 @@ describe('integration: grouped Sequelize models, associations, redaction & schem
     const rt = await models.RefreshToken.create({
       user_id: user.id,
       family_id: crypto.randomUUID(),
-      token_hash: 'a'.repeat(64),
+      token_hash: crypto.createHash('sha256').update(`rt_${suffix}`).digest('hex'),
       created_at: new Date(),
       last_used_at: new Date(),
       expires_at: new Date(Date.now() + 3600_000),

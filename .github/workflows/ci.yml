@@ -1,0 +1,296 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  hygiene-and-secrets:
+    name: Hygiene & Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Reject tracked node_modules and .env files
+        run: |
+          if git ls-files | grep -E '(^|/)node_modules/|(^|/)\.env$'; then
+            echo "ERROR: Forbidden tracked node_modules or .env file detected." >&2
+            exit 1
+          fi
+
+      - name: Reject localStorage/sessionStorage token usage in frontend
+        run: |
+          if grep -rnE 'localStorage|sessionStorage' frontend/src --exclude='*.test.*'; then
+            echo "ERROR: Browser storage usage detected in frontend/src (R-SEC-05)." >&2
+            exit 1
+          fi
+
+      - name: Secret scan (gitleaks on new commits)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_SUMMARY: 'true'
+
+  backend:
+    name: Backend Lint, Migrations, Tests & Audit
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password-2026
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-root-password-2026 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      NODE_ENV: test
+      APP_ENV: test
+      DATA_MODE: demo
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: noc_live
+      DB_NAME_DEMO: noc_demo
+      DB_USER: noc_app
+      DB_PASSWORD: CiAppPassword!2026
+      DB_MIGRATE_USER: noc_migrator
+      DB_MIGRATE_PASSWORD: CiMigPassword!2026
+      REDIS_URL: redis://127.0.0.1:6379
+      REDIS_DB_LIVE: 0
+      REDIS_DB_DEMO: 1
+      JWT_SECRET: ci-only-ephemeral-signing-key-at-least-48-bytes-long-0123456789
+      APP_ENCRYPTION_KEY: k1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      LOG_ANON_SALT: ci-only-log-anonymization-salt-12345
+      CORS_ORIGINS: https://localhost
+      COOKIE_SECURE: 'false'
+      LOG_LEVEL: silent
+      NOC_SKIP_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Provision least-privilege MySQL databases & accounts
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -uroot -pci-root-password-2026 <<SQL
+          CREATE DATABASE IF NOT EXISTS noc_live CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+          CREATE DATABASE IF NOT EXISTS noc_demo CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+          CREATE USER IF NOT EXISTS 'noc_app'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+          GRANT SELECT ON noc_live.* TO 'noc_app'@'%';
+          GRANT SELECT ON noc_demo.* TO 'noc_app'@'%';
+          CREATE USER IF NOT EXISTS 'noc_migrator'@'%' IDENTIFIED BY '${DB_MIGRATE_PASSWORD}';
+          GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON noc_live.* TO 'noc_migrator'@'%' WITH GRANT OPTION;
+          GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, DROP, INDEX, REFERENCES ON noc_demo.* TO 'noc_migrator'@'%' WITH GRANT OPTION;
+          FLUSH PRIVILEGES;
+          SQL
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Lint (zero warnings)
+        working-directory: backend
+        run: npm run lint
+
+      - name: Validate migrations up -> undo:all -> up (demo & live)
+        working-directory: backend
+        run: |
+          for mode in demo live; do
+            npx sequelize-cli db:migrate --env "$mode"
+            npx sequelize-cli db:migrate:undo:all --env "$mode"
+            npx sequelize-cli db:migrate --env "$mode"
+          done
+
+      - name: Validate seeders idempotency & LIVE refusal
+        working-directory: backend
+        run: |
+          npm run db:seed:demo
+          npm run db:seed:demo
+          if DATA_MODE=live npm run db:seed:demo; then
+            echo "ERROR: DEMO seeder must refuse DATA_MODE=live" >&2
+            exit 1
+          fi
+          DATA_MODE=live npm run db:seed:init
+
+      - name: Unit tests
+        working-directory: backend
+        run: npm run test:unit
+
+      - name: Integration tests (includes R-DB-01 schema validation)
+        working-directory: backend
+        run: npm run test:integration
+
+      - name: Production license check (forbid GPL/AGPL/SSPL per R-GOV-07)
+        working-directory: backend
+        run: |
+          node -e "
+          const fs = require('fs');
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const bad = [];
+          for (const [pkg, info] of Object.entries(lock.packages || {})) {
+            if (!pkg || info.dev) continue;
+            const lic = String(info.license || '');
+            if (/\b(A?GPL|SSPL)\b/i.test(lic) && !/\bLGPL\b/i.test(lic)) bad.push(pkg + ':' + lic);
+          }
+          if (bad.length) { console.error('Forbidden license(s):', bad); process.exit(1); }
+          console.log('License check passed (0 GPL/AGPL/SSPL prod packages).');
+          "
+
+      - name: Production dependency audit (block fixable high/critical per R-SEC-22)
+        working-directory: backend
+        run: |
+          node -e "
+          const { execSync } = require('child_process');
+          // Retained major exceptions per R-GOV-05 (logged in docs/TODO.md Decision Log):
+          // bcrypt@5.1.1 (final 5.x) pulls install-time-only @mapbox/node-pre-gyp -> tar@6.2.1
+          // (tar@8 breaks node-pre-gyp@1.0.11; stripped from runtime Docker image).
+          const ALLOWED = new Set(['tar', '@mapbox/node-pre-gyp', 'bcrypt']);
+          let raw = '';
+          try { raw = execSync('npm audit --omit=dev --json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
+          catch (e) { raw = e.stdout || '{}'; }
+          const report = JSON.parse(raw);
+          console.log('Audit counts:', JSON.stringify(report.metadata?.vulnerabilities || {}));
+          const blocked = Object.entries(report.vulnerabilities || {})
+            .filter(([name, v]) => ['high', 'critical'].includes(v.severity) && !ALLOWED.has(name))
+            .map(([name, v]) => name + ' (' + v.severity + ')');
+          if (blocked.length) { console.error('Blocked high/critical advisories:', blocked); process.exit(1); }
+          console.log('Audit gate passed (only R-GOV-05 major-locked exceptions remain).');
+          "
+
+  frontend:
+    name: Frontend Typecheck, Lint, Tests, Build & Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: TypeScript typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Lint (zero warnings)
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Production build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Production license check (forbid GPL/AGPL/SSPL per R-GOV-07)
+        working-directory: frontend
+        run: |
+          node -e "
+          const fs = require('fs');
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          const bad = [];
+          for (const [pkg, info] of Object.entries(lock.packages || {})) {
+            if (!pkg || info.dev) continue;
+            const lic = String(info.license || '');
+            if (/\b(A?GPL|SSPL)\b/i.test(lic) && !/\bLGPL\b/i.test(lic)) bad.push(pkg + ':' + lic);
+          }
+          if (bad.length) { console.error('Forbidden license(s):', bad); process.exit(1); }
+          console.log('License check passed (0 GPL/AGPL/SSPL prod packages).');
+          "
+
+      - name: Production dependency audit (block fixable high/critical per R-SEC-22)
+        working-directory: frontend
+        run: |
+          node -e "
+          const { execSync } = require('child_process');
+          // Retained major exception per R-GOV-05 (logged in docs/TODO.md Decision Log):
+          // react-router-dom@6.30.6 (final 6.x); upstream fix requires breaking v7.18.7.
+          const ALLOWED = new Set(['react-router', 'react-router-dom']);
+          let raw = '';
+          try { raw = execSync('npm audit --omit=dev --json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); }
+          catch (e) { raw = e.stdout || '{}'; }
+          const report = JSON.parse(raw);
+          console.log('Audit counts:', JSON.stringify(report.metadata?.vulnerabilities || {}));
+          const blocked = Object.entries(report.vulnerabilities || {})
+            .filter(([name, v]) => ['high', 'critical'].includes(v.severity) && !ALLOWED.has(name))
+            .map(([name, v]) => name + ' (' + v.severity + ')');
+          if (blocked.length) { console.error('Blocked high/critical advisories:', blocked); process.exit(1); }
+          console.log('Audit gate passed (only R-GOV-05 major-locked exception remains).');
+          "
+
+  docker-and-trivy:
+    name: Docker Build, Compose Check & Trivy Scan
+    runs-on: ubuntu-latest
+    needs: [hygiene-and-secrets, backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Compose configurations
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-placeholder
+          DB_PASSWORD: ci-app-placeholder
+          DB_MIGRATE_PASSWORD: ci-mig-placeholder
+          JWT_SECRET: ci-only-ephemeral-signing-key-at-least-48-bytes-long-0123456789
+          APP_ENCRYPTION_KEY: k1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+          LOG_ANON_SALT: ci-only-log-anonymization-salt-12345
+        run: |
+          docker compose --profile demo config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile live config --quiet
+
+      - name: Build backend image
+        run: docker build -t noc-backend:ci -f backend/Dockerfile backend
+
+      - name: Build web image
+        run: docker build -t noc-web:ci -f frontend/Dockerfile .
+
+      - name: Trivy scan — backend image (fixable HIGH/CRITICAL block)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: noc-backend:ci
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Trivy scan — web image (fixable HIGH/CRITICAL block)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: noc-web:ci
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
