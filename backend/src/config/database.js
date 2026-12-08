@@ -7,6 +7,7 @@ const { getEnv } = require('./env');
 const { logger } = require('../utils/logger');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const LOCAL_PRIVATE_DB_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', 'mysql']);
 
 /**
  * Determine if a MySQL/Sequelize error is retryable in a new transaction (R-DB-06).
@@ -57,6 +58,10 @@ function buildSequelizeOptions(env, opts = {}) {
     dialectOptions.ssl = env.DB_SSL_CA
       ? { rejectUnauthorized: true, ca: fs.readFileSync(env.DB_SSL_CA, 'utf8') }
       : { rejectUnauthorized: true };
+  } else if (LOCAL_PRIVATE_DB_HOSTS.has(String(env.DB_HOST).toLowerCase())) {
+    // mysql2 >=3.26 disables non-TLS RSA key retrieval by default; allow only on loopback
+    // or the private Docker `backend` network service `mysql` (R-SEC-14). Remote hosts must enable DB_SSL=true.
+    dialectOptions.allowPublicKeyRetrieval = true;
   }
 
   return {

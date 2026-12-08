@@ -146,6 +146,10 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: backup → restore into scratch DB → row counts equal.
   Verify: script output.
 
+- [x] **T-fix-1 Cold-boot `mysql2@3.26.1` `caching_sha256_password` RSA key retrieval** · S · deps T-021 — *Evidence (2026-12-08): after `npm audit fix` bumped `mysql2` to `3.26.1`, cold MySQL 8 restart caused `migrate` exit 1 (`allowPublicKeyRetrieval` disabled by default without TLS). Reproduced with failing unit test (`RED_TEST_RC=1`), scoped `dialectOptions.allowPublicKeyRetrieval = true` strictly to local/private `DB_HOST` (`127.0.0.1`, `localhost`, `::1`, `mysql`) when `DB_SSL=false` (remote hosts remain protected and require `DB_SSL=true` per `R-SEC-14`). Verified: `LINT=0`, `test:unit` 26/26 green, rebuilt `noc-backend:local`, restarted `mysql` cold -> `migrate` `Exited (0)`, all 5 services healthy.*
+  Refs: R-SEC-14, T-006, T-021.
+  Do: reproduce with failing unit test; set `allowPublicKeyRetrieval: true` only for loopback/`mysql` when `DB_SSL=false`; verify cold MySQL restart.
+
 **GATE G0** (WORKFLOW §6) — run the gate, record in `TODO.md` §Gates, write the checkpoint report, **STOP for owner review** (WORKFLOW §6a).
 
 ---

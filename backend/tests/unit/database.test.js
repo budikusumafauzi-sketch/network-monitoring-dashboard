@@ -53,9 +53,19 @@ describe('config/database options & retry helpers', () => {
     expect(migCfg.pool.max).toBe(2);
   });
 
-  it('enables TLS ssl options when DB_SSL=true (R-SEC-14)', () => {
+  it('enables TLS ssl options when DB_SSL=true and scopes allowPublicKeyRetrieval to local/private hosts (R-SEC-14)', () => {
     const sslCfg = buildSequelizeOptions(sampleEnv({ DB_SSL: 'true' }));
     expect(sslCfg.dialectOptions.ssl).toEqual({ rejectUnauthorized: true });
+    expect(sslCfg.dialectOptions.allowPublicKeyRetrieval).toBeUndefined();
+
+    const dockerCfg = buildSequelizeOptions(sampleEnv({ DB_SSL: 'false', DB_HOST: 'mysql' }));
+    expect(dockerCfg.dialectOptions.allowPublicKeyRetrieval).toBe(true);
+
+    const loopCfg = buildSequelizeOptions(sampleEnv({ DB_SSL: 'false', DB_HOST: '127.0.0.1' }));
+    expect(loopCfg.dialectOptions.allowPublicKeyRetrieval).toBe(true);
+
+    const remoteCfg = buildSequelizeOptions(sampleEnv({ DB_SSL: 'false', DB_HOST: 'db.prod.example' }));
+    expect(remoteCfg.dialectOptions.allowPublicKeyRetrieval).toBeUndefined();
   });
 
   it('retries deadlock and duplicate-entry errors in a new transaction (R-DB-06)', async () => {
