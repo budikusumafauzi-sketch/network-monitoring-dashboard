@@ -54,7 +54,7 @@ The goal is not "the build passes" but a **proven data chain**: source → colle
 | 9 | `.agents/skills/noc-engineering/SKILL.md` | technical playbooks | per task, relevant playbook only |
 | 10 | `docs/WORKFLOW.md` | process, phase gates, prompt templates | session start + at gates |
 
-**Load verification (Step 0):** at project start, literally ask yourself "Which rules and skills are loaded in this session?" If `RULES.md` or the skill is not loaded automatically, follow `docs/WORKFLOW.md` §3 yourself (no asking).
+**Load verification (Step 0):** at project start, literally ask yourself "Which rules and skills are loaded in this session?" If `.agents/rules/RULES.md` or the skill is not loaded automatically, follow `docs/WORKFLOW.md` §3 yourself (no asking).
 
 ## 3. Working style that suits Gemini 4 Neon (Extra thinking level)
 

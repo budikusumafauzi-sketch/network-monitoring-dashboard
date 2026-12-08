@@ -6,7 +6,7 @@
 | How to use | Work top to bottom, respecting `deps` and gates (WORKFLOW §6). One task at a time. Tick `[x]` only with evidence in the report (AGENTS §7). Never ask the owner (AGENTS §0). Work continues without stops **inside** a phase; at each GATE line stop at the review checkpoint (WORKFLOW §6a, R-GOV-14). |
 | Status tags | `[ ]` todo · `[x]` done · `BLOCKED-EXTERNAL: <item>` · `BLOCKED-TECHNICAL: <finding>` (add inline next to the task title) |
 | Size | S ≤ 0.5 day · M ≈ 1 day · L ≈ 2–3 days (guide only) |
-| Notation | `Refs` = documents/rules to read first · `AC` = acceptance criteria (all must hold) · `Verify` = how evidence is produced |
+| Notation | `Refs` = documents/rules to read first (rules live at `.agents/rules/RULES.md`, moved from root in T-001) · `AC` = acceptance criteria (all must hold) · `Verify` = how evidence is produced |
 
 Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T-007 → T-008 → T-009 → T-010 → T-011 → T-012 → T-013 → T-014 → T-015 → T-016 → T-017 → T-018 → T-019 → T-020 → T-021 → T-022 → G0 → P1 …**
 
@@ -149,6 +149,10 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
 - [x] **T-fix-1 Cold-boot `mysql2@3.26.1` `caching_sha256_password` RSA key retrieval** · S · deps T-021 — *Evidence (2026-12-08): after `npm audit fix` bumped `mysql2` to `3.26.1`, cold MySQL 8 restart caused `migrate` exit 1 (`allowPublicKeyRetrieval` disabled by default without TLS). Reproduced with failing unit test (`RED_TEST_RC=1`), scoped `dialectOptions.allowPublicKeyRetrieval = true` strictly to local/private `DB_HOST` (`127.0.0.1`, `localhost`, `::1`, `mysql`) when `DB_SSL=false` (remote hosts remain protected and require `DB_SSL=true` per `R-SEC-14`). Verified: `LINT=0`, `test:unit` 26/26 green, rebuilt `noc-backend:local`, restarted `mysql` cold -> `migrate` `Exited (0)`, all 5 services healthy.*
   Refs: R-SEC-14, T-006, T-021.
   Do: reproduce with failing unit test; set `allowPublicKeyRetrieval: true` only for loopback/`mysql` when `DB_SSL=false`; verify cold MySQL restart.
+
+- [x] **T-fix-4 Consistent `.agents/rules/RULES.md` references in `AGENTS.md`, `WORKFLOW.md`, `TASK.md`** · S · deps T-001 — *Evidence (2026-12-08): updated all active rule-path references in `AGENTS.md` (line 57), `docs/WORKFLOW.md` (lines 7, 28, 64, 65, 97, 102), and `docs/TASK.md` (notation header) to `.agents/rules/RULES.md` per owner G0 feedback; only historical T-001 move notes mention root `RULES.md`.*
+  Refs: owner G0 `FEEDBACK`, R-GOV-06, T-001.
+  Do: update `AGENTS.md`, `docs/WORKFLOW.md`, and `docs/TASK.md` to reference `.agents/rules/RULES.md` consistently.
 
 **GATE G0** (WORKFLOW §6) — run the gate, record in `TODO.md` §Gates, write the checkpoint report, **STOP for owner review** (WORKFLOW §6a).
 

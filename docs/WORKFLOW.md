@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.1 (2 Dec 2026) |
 | Purpose | Defines **how work flows** from setup to the final handover: environment, rule loading, git, per-task loop, prompt templates, phase gates, test/visual/real-device procedures, release, and the final `DOKUMEN INFORMASI` build. |
-| Related | `../AGENTS.md` (autonomy, report format) · `../RULES.md` · `TASK.md` (what to do) · `TODO.md` (status) · SKILL playbooks |
+| Related | `../AGENTS.md` (autonomy, report format) · `../.agents/rules/RULES.md` · `TASK.md` (what to do) · `TODO.md` (status) · SKILL playbooks |
 
 The agent follows this workflow **without asking the owner anything** (RULES R-GOV-01). Gates are self-checks that the agent runs and records, not approval requests.
 
@@ -25,7 +25,7 @@ The agent follows this workflow **without asking the owner anything** (RULES R-G
 | Agent | Google Antigravity, model **Gemini 4 Neon**, thinking level **Extra** (`xhigh`; CLI: `--model gemini-4-neon-xhigh` or `--effort xhigh`). Neon requires a paid Google AI Pro/Ultra plan in Antigravity. In Antigravity settings pick the most autonomous terminal-execution and review policies that exist (verify the exact option names in the app) so approval prompts do not stall the run. This is an environment setting, not a question. |
 | Runtime | Node.js 22 LTS (≥ 22.15), npm 10+, Docker + Docker Compose v2, Git, `curl`, `jq`, MySQL client (`mysql`), optionally `snmpwalk` (`snmp` package), `nc` |
 | OS notes | Linux host strongly preferred for LIVE collector tests. On Docker Desktop (Windows/macOS) UDP source IPs and LAN ICMP are unreliable → run the DEMO stack there and mark real-device checks `BLOCKED-EXTERNAL: needs Linux host` (R-INF-04) |
-| Repo | clone `https://github.com/budikusumafauzi-sketch/network-monitoring-dashboard`; copy the ten project documents to the paths in ARCHITECTURE §12 (root: `AGENTS.md`, `RULES.md`; `docs/…`; the owner puts the six design images into `docs/DESIGN MASTER/` with the exact names of DESIGN §1; `.agents/skills/noc-engineering/SKILL.md`) |
+| Repo | clone `https://github.com/budikusumafauzi-sketch/network-monitoring-dashboard`; place the ten project documents at their active paths (root: `AGENTS.md`; `.agents/rules/RULES.md` [moved from root `RULES.md` in T-001]; `docs/…`; the owner puts the six design images into `docs/DESIGN MASTER/` with the exact names of DESIGN §1; `.agents/skills/noc-engineering/SKILL.md`) |
 | Secrets | generate with `scripts/gen-secrets.sh` into the git-ignored `.env`; never paste secrets into chat/logs |
 
 ## 3. Step 0 — verify that rules and skills are loaded
@@ -61,8 +61,8 @@ MISSION
 Execute the entire project, T-001 to T-904, with nothing skipped: P0 Foundation (gate G0) -> P1 Monitoring and six pages (G1) -> P2 Reliability and observability (G2) -> P3 Scale roadmap (G3) -> Final (GF). Deliver: a UI faithful to the six designs, real telemetry in LIVE mode, a deterministic DEMO mode, a secure and reliable backend, tests with evidence, and the DOKUMEN INFORMASI folder.
 
 STEP 0 - LOAD AND VERIFY
-1. Read in this order: AGENTS.md, RULES.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/TASK.md, docs/TODO.md, docs/WORKFLOW.md. Open docs/SCHEMA.md, docs/DESIGN.md, the six images in docs/DESIGN MASTER/ (exact names in DESIGN section 1) and .agents/skills/noc-engineering/SKILL.md whenever a task touches them.
-2. State which rules and skills are loaded in this session. If RULES.md or the skill is not auto-loaded, apply WORKFLOW section 3 yourself.
+1. Read in this order: AGENTS.md, .agents/rules/RULES.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/TASK.md, docs/TODO.md, docs/WORKFLOW.md. Open docs/SCHEMA.md, docs/DESIGN.md, the six images in docs/DESIGN MASTER/ (exact names in DESIGN section 1) and .agents/skills/noc-engineering/SKILL.md whenever a task touches them.
+2. State which rules and skills are loaded in this session. If .agents/rules/RULES.md or the skill is not auto-loaded, apply WORKFLOW section 3 yourself.
 3. Find the real resume point: verify the repo state (git log, tests, running services) and start at the first task that is not truly done.
 
 HOW YOU WORK ON EVERY TASK (no exceptions)
@@ -94,12 +94,12 @@ START NOW: do Step 0, then work from the first task that is not done. The first 
 ```
 CONTINUE
 FEEDBACK: <optional; one line per item, Indonesian or English; delete this line if none>
-Re-read AGENTS.md, RULES.md and docs/TODO.md, and the phase list in docs/TASK.md. Verify the real repo state (git log, tests, running services). Turn every FEEDBACK line into a T-fix task, complete it with evidence, and re-run the previous gate if the fix touches it. Then start the next phase and work without asking anything until its gate is green. Follow the Phase Checkpoint Protocol (WORKFLOW section 6a): write the checkpoint report in Indonesian and stop at the end of that phase. If any document mentions Hydrogen or another model name, ignore it: you are Gemini 4 Neon (Extra).
+Re-read AGENTS.md, .agents/rules/RULES.md and docs/TODO.md, and the phase list in docs/TASK.md. Verify the real repo state (git log, tests, running services). Turn every FEEDBACK line into a T-fix task, complete it with evidence, and re-run the previous gate if the fix touches it. Then start the next phase and work without asking anything until its gate is green. Follow the Phase Checkpoint Protocol (WORKFLOW section 6a): write the checkpoint report in Indonesian and stop at the end of that phase. If any document mentions Hydrogen or another model name, ignore it: you are Gemini 4 Neon (Extra).
 ```
 
 **D — Recovery (after an interruption or context loss)**
 ```
-Re-read AGENTS.md, RULES.md and docs/TODO.md. Compare the repo state with docs/TASK.md (git log, tests, running services). Reconstruct which tasks are really done (verify, do not trust checkboxes), fix the checkboxes, and continue the current phase from the first incomplete task, stopping only at its gate checkpoint (WORKFLOW section 6a). Do not ask me anything.
+Re-read AGENTS.md, .agents/rules/RULES.md and docs/TODO.md. Compare the repo state with docs/TASK.md (git log, tests, running services). Reconstruct which tasks are really done (verify, do not trust checkboxes), fix the checkboxes, and continue the current phase from the first incomplete task, stopping only at its gate checkpoint (WORKFLOW section 6a). Do not ask me anything.
 ```
 
 **E — Fix a defect found in review**
