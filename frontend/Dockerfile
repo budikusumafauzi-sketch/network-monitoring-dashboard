@@ -1,7 +1,7 @@
 # Multi-stage React/Vite SPA built on Node 22 LTS and served by unprivileged Nginx (non-root UID 101)
 # Rules: R-INF-02, R-INF-05, R-SEC-13, R-SEC-14, R-SEC-23, ADR-07
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY frontend/package.json frontend/package-lock.json ./
