@@ -267,7 +267,36 @@ function defineTelemetryModels(sequelize) {
     { tableName: 'MetricRollups', timestamps: false, underscored: true }
   );
 
-  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup };
+  const TrafficFlow = sequelize.define(
+    'TrafficFlow',
+    {
+      id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
+      exporter_ip: { type: DataTypes.STRING(45), allowNull: false },
+      exporter_device_id: { type: DataTypes.INTEGER, allowNull: true },
+      flow_type: {
+        type: DataTypes.ENUM('netflow_v5', 'netflow_v9', 'ipfix', 'sflow'),
+        allowNull: false,
+      },
+      src_ip: { type: DataTypes.STRING(45), allowNull: false },
+      dst_ip: { type: DataTypes.STRING(45), allowNull: false },
+      src_port: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      dst_port: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      protocol: { type: DataTypes.TINYINT.UNSIGNED, allowNull: false, defaultValue: 0 },
+      bytes: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, defaultValue: 0 },
+      packets: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false, defaultValue: 0 },
+      tcp_flags: { type: DataTypes.TINYINT.UNSIGNED, allowNull: true },
+      input_if_index: { type: DataTypes.INTEGER, allowNull: true },
+      output_if_index: { type: DataTypes.INTEGER, allowNull: true },
+      sampling_rate: { type: DataTypes.INTEGER, allowNull: true },
+      flow_start: { type: DataTypes.DATE(3), allowNull: false },
+      flow_end: { type: DataTypes.DATE(3), allowNull: false },
+      received_at: { type: DataTypes.DATE(3), allowNull: false, defaultValue: DataTypes.NOW },
+      dedup_hash: { type: DataTypes.STRING.BINARY, allowNull: false, unique: true },
+    },
+    { tableName: 'TrafficFlows', timestamps: false, underscored: true }
+  );
+
+  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup, TrafficFlow };
 }
 
 module.exports = { defineTelemetryModels, DATA_SOURCE_VALUES };

@@ -727,7 +727,7 @@ async function probeCapabilities(ctx) {
       const { Op } = require('sequelize');
       const since = new Date(now.getTime() - 5 * 60 * 1000);
       const hit = await models.TrafficFlow.findOne({
-        where: { exporter_device_id: device.id, collected_at: { [Op.gte]: since } },
+        where: { exporter_device_id: device.id, received_at: { [Op.gte]: since } },
         attributes: ['id'],
         raw: true,
       });

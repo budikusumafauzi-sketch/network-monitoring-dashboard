@@ -29,7 +29,7 @@ function initModels(sequelize) {
   const { User, RefreshToken, AuditLog } = auth;
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
-  const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup } = telemetry;
+  const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup, TrafficFlow } = telemetry;
   const { AlertRule, Alert, AlertEvent, OutboxEvent, EventLog } = events;
 
   // Auth & audit associations
@@ -117,6 +117,9 @@ function initModels(sequelize) {
   DeviceInterface.hasMany(InterfaceMetric, { foreignKey: 'interface_id', as: 'metrics', onDelete: 'CASCADE' });
   InterfaceMetric.belongsTo(DeviceInterface, { foreignKey: 'interface_id', as: 'interface', onDelete: 'CASCADE' });
 
+  Device.hasMany(TrafficFlow, { foreignKey: 'exporter_device_id', as: 'trafficFlows', onDelete: 'SET NULL' });
+  TrafficFlow.belongsTo(Device, { foreignKey: 'exporter_device_id', as: 'exporter', onDelete: 'SET NULL' });
+
   // Alert & event associations (M-011/M-012)
   User.hasMany(AlertRule, { foreignKey: 'created_by', as: 'createdAlertRules', onDelete: 'SET NULL' });
   AlertRule.belongsTo(User, { foreignKey: 'created_by', as: 'creator', onDelete: 'SET NULL' });
@@ -159,6 +162,7 @@ function initModels(sequelize) {
     DeviceMetric,
     InterfaceMetric,
     MetricRollup,
+    TrafficFlow,
     AlertRule,
     Alert,
     AlertEvent,

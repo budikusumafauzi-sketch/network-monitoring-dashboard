@@ -14,6 +14,7 @@ const { createQueueRegistry } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
 const { recordCollectorHeartbeat } = require('./src/collectors/icmp');
 const { startSyslogServer, loadKnownDeviceIpMap } = require('./src/collectors/syslog');
+const { startFlowServer } = require('./src/collectors/decoders');
 const { installApplicationLogSink } = require('./src/services/logs');
 
 /**
@@ -52,6 +53,7 @@ async function startCollector() {
   const stateRedis = createRedisClient(env, { role: 'collector-state' });
   const queues = createQueueRegistry({ env, connection: bullConn });
   const ingestEventsQueue = queues.get('ingest-events');
+  const ingestFlowsQueue = queues.get('ingest-flows');
   const appLogSink =
     env.NODE_ENV !== 'test' && process.env.DEMO_FREEZE !== '1'
       ? installApplicationLogSink({ models, redis: stateRedis, env })
@@ -84,6 +86,20 @@ async function startCollector() {
     onError: (err) => log.warn({ err: err.message }, 'Syslog listener error'),
   });
 
+  const flowServer = await startFlowServer({
+    netflowPort: Number(process.env.NETFLOW_UDP_PORT || 2055),
+    ipfixPort: Number(process.env.IPFIX_UDP_PORT || 4739),
+    sflowPort: Number(process.env.SFLOW_UDP_PORT || 6343),
+    host: process.env.FLOW_BIND_HOST || '0.0.0.0',
+    maxQueue: Number(process.env.FLOW_MAX_QUEUE || 20000),
+    maxFlowsPerExporterPerSec: Number(process.env.FLOW_MAX_PER_EXPORTER_PER_SEC || 5000),
+    isKnownExporter: (ip) => knownIps.has(ip),
+    onBatch: async (batch) => {
+      await ingestFlowsQueue.add('flow-batch', { batch });
+    },
+    onError: (err) => log.warn({ err: err.message }, 'Flow listener error'),
+  });
+
   const writeHb = async () => {
     const st = syslogServer.stats();
     await recordCollectorHeartbeat({
@@ -94,6 +110,16 @@ async function startCollector() {
       lastDataAt: st.acceptedTotal > 0 ? new Date() : undefined,
       config: { udp_port: syslogServer.udpPort, tcp_port: syslogServer.tcpPort, allowlist_size: knownIps.size },
       stats: st,
+    }).catch(() => {});
+    const fst = flowServer.stats();
+    await recordCollectorHeartbeat({
+      models,
+      collectorType: 'netflow',
+      instanceId,
+      status: 'running',
+      lastDataAt: fst.flowsAccepted > 0 ? new Date() : undefined,
+      config: { ports: flowServer.ports, allowlist_size: knownIps.size },
+      stats: fst,
     }).catch(() => {});
     const hbKey = modeKey(env.DATA_MODE, 'collector', 'syslog', instanceId);
     await stateRedis
@@ -119,6 +145,7 @@ async function startCollector() {
     onBeforeClose: [
       () => { if (appLogSink) appLogSink.uninstall(); },
       () => syslogServer.close(),
+      () => flowServer.close(),
       () => queues.closeAll(),
     ],
     timers: [refreshTimer, hbTimer],

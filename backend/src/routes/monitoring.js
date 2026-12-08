@@ -10,6 +10,7 @@ const { idempotency } = require('../middleware/security');
 const { validateBody, checkRequest } = require('../middleware/validate');
 const { jobIds } = require('../queue/queues');
 const { getBandwidthSeries, computeCurrentNetworkHealth } = require('../services/aggregation');
+const { getNetflowDiagnostics } = require('../collectors/decoders');
 
 const pollNowSchema = z
   .object({
@@ -72,6 +73,32 @@ function createMonitoringRouter(deps) {
       next(err);
     }
   });
+
+  router.get(
+    '/flows',
+    authorize('view'),
+    [
+      query('limit').optional().isInt({ min: 1, max: 200 }).toInt(),
+      query('hours').optional().isInt({ min: 1, max: 168 }).toInt(),
+      query('device_id').optional().isInt({ min: 1 }).toInt(),
+    ],
+    checkRequest,
+    async (req, res, next) => {
+      try {
+        const data = await getNetflowDiagnostics({
+          sequelize: models.sequelize,
+          models,
+          env,
+          limit: req.query.limit ? Number(req.query.limit) : 50,
+          hours: req.query.hours ? Number(req.query.hours) : 1,
+          deviceId: req.query.device_id ? Number(req.query.device_id) : null,
+        });
+        res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   router.get('/collectors', authorize('view'), async (_req, res, next) => {
     try {
