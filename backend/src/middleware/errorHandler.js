@@ -1,6 +1,6 @@
 const log = require('../utils/logger');
 
-const errorHandler = (err, req, res, next) => {
+const errorHandler = (err, req, res, _next) => {
   log.error(err.stack); // Log the error stack for debugging
 
   const statusCode = err.statusCode || 500;

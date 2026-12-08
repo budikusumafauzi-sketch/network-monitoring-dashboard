@@ -3,28 +3,52 @@
   "version": "1.0.0",
   "description": "Backend for Network Monitoring Dashboard",
   "main": "server.js",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.15.0",
+    "npm": ">=10.0.0"
+  },
   "scripts": {
     "start": "node server.js",
+    "worker": "node worker.js",
+    "collector": "node collector.js",
     "dev": "nodemon server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "lint": "eslint . --ext .js,.cjs --max-warnings 0",
+    "format:check": "prettier --check \"**/*.{js,cjs,json}\" --ignore-path ../.gitignore",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:coverage": "vitest run --coverage",
+    "db:migrate": "sequelize-cli db:migrate",
+    "db:migrate:undo": "sequelize-cli db:migrate:undo",
+    "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
+    "db:seed:init": "node seeders/run.js init",
+    "db:seed:demo": "node seeders/run.js demo",
+    "admin:create": "node src/scripts/createAdmin.js"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
   "dependencies": {
     "bcrypt": "^5.1.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.18.2",
+    "express-validator": "^7.0.1",
     "jsonwebtoken": "^9.0.2",
     "mysql2": "^3.9.1",
     "node-cron": "^3.0.3",
-    "nodemon": "^3.0.3",
     "ping": "^0.4.4",
-    "sequelize": "^6.37.1",
-    "sequelize-cli": "^6.6.2",
     "pino": "^8.19.0",
+    "sequelize": "^6.37.1"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "2.1.9",
+    "eslint": "^8.57.1",
+    "nodemon": "^3.0.3",
     "pino-pretty": "^10.3.1",
-    "express-validator": "^7.0.1"
+    "prettier": "^3.10.2",
+    "sequelize-cli": "^6.6.2",
+    "supertest": "^7.3.2",
+    "vitest": "2.1.9"
   }
 }

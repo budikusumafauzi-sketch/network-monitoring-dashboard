@@ -6,7 +6,6 @@ const authRoutes = require("./src/routes/authRoutes");
 const deviceRoutes = require("./src/routes/deviceRoutes");
 const alertRoutes = require("./src/routes/alertRoutes");
 const monitoringRoutes = require("./src/routes/monitoringRoutes");
-const log = require("./src/utils/logger");
 
 dotenv.config();
 

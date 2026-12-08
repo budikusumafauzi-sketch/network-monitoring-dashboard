@@ -4,7 +4,6 @@ const Device = require('../models/Device');
 const MonitoringLog = require('../models/MonitoringLog');
 const Alert = require('../models/Alert');
 const log = require('../utils/logger');
-const { Op } = require('sequelize');
 
 // Store device status and consecutive down counts
 const deviceStatus = new Map(); // Map: deviceId -> { isUp: boolean, consecutiveDown: number }
@@ -12,8 +11,8 @@ const deviceStatus = new Map(); // Map: deviceId -> { isUp: boolean, consecutive
 const checkDevice = async (device) => {
   try {
     const res = await ping.promise.probe(device.ip_address);
-    let status = res.alive ? 'up' : 'down';
-    let latency = res.time !== 'unknown' ? res.time : null; // ping.promise.probe returns 'unknown' for dead hosts
+    const status = res.alive ? 'up' : 'down';
+    const latency = res.time !== 'unknown' ? res.time : null; // ping.promise.probe returns 'unknown' for dead hosts
 
     // Update device status map
     if (!deviceStatus.has(device.id)) {

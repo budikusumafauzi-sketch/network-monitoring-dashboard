@@ -166,19 +166,21 @@ A task is DONE only if **all** are true:
 - Tag before the rebuild: `pre-rebuild` (T-001) for rollback.
 - Structure and file placement: ARCHITECTURE §12. Project documents: `AGENTS.md` at root, `.agents/rules/RULES.md` (moved per WORKFLOW §3); `docs/` for PRD, ARCHITECTURE, SCHEMA, DESIGN, WORKFLOW, TASK, TODO; skill at `.agents/skills/noc-engineering/SKILL.md`; design images in `docs/DESIGN MASTER/`.
 
-## 11. Standard commands (after T-003/T-006)
+## 11. Standard commands (updated in T-003)
 
 | Goal | Command |
 |---|---|
 | Install dependencies | `npm ci` (in `backend/` and `frontend/`) |
-| Lint | `npm run lint` |
-| Tests | `npm test` (unit+integration), `npm run test:e2e` when present |
-| Migrations | `npm run db:migrate`, `npm run db:migrate:undo` |
-| Seed DEMO | `npm run db:seed:demo` (only with `DATA_MODE=demo`) |
+| Lint | `npm run lint` (in `backend/` and `frontend/`, `--max-warnings 0`) |
+| Format check | `npm run format:check` (in `backend/` and `frontend/`) |
+| Tests | `npm test` (`test:unit`, `test:integration`, `test:coverage` in `backend/`; `test`, `test:coverage` in `frontend/`) |
+| Migrations | `npm run db:migrate`, `npm run db:migrate:undo`, `npm run db:migrate:undo:all` (in `backend/`) |
+| Seed initial / DEMO | `npm run db:seed:init`, `npm run db:seed:demo` (in `backend/`; `demo` requires `DATA_MODE=demo`) |
+| Bootstrap LIVE admin | `npm run admin:create` (in `backend/`; reads `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`) |
 | Run DEMO | `docker compose --profile demo up -d --build` |
 | Run LIVE | `docker compose --profile live up -d --build` |
 | Observability | add `--profile observability` |
-| Health | `curl -fsS https://localhost/health/ready` |
+| Health | `curl -fsSk https://localhost/health/ready` |
 
 > Exact commands are finalized in T-003, T-006, and T-020; if they differ from this table, **update this table** (the one exception in R-GOV-06 for this file).
 

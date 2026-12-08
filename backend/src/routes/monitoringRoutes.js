@@ -1,6 +1,5 @@
 const express = require('express');
-const { protect } = require('../middleware/authMiddleware');
-// You can add controllers for global monitoring data here if needed.
+// Replaced in T-102 with authenticated poll-now route.
 
 const router = express.Router();
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -49,7 +49,7 @@ const LoginPage = () => {
           <button type="submit" className="btn">Login</button>
         </form>
         <p style={{ marginTop: '15px' }}>
-          Don't have an account? <a href="/register">Register here</a>
+          Don&apos;t have an account? <a href="/register">Register here</a>
         </p>
       </div>
     </div>

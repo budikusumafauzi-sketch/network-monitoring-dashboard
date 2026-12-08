@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 2 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 3 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-003` · Last session: 2026-12-08 · Last commit: `T-002` · Mode under test: DEMO
+Current task: `T-004` · Last session: 2026-12-08 · Last commit: `T-003` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -70,6 +70,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-001 | Keep default git branch `master` (tracking `origin/master`) instead of renaming to `main`; commit per task `T-xxx: ...` | Smallest, most reversible choice matching existing remote default branch | R-GOV-02, R-GOV-10 | applied |
 | 2026-12-08 | T-001 | Host Node.js is `v24.19.0` (npm `11.17.0`); `.nvmrc` set to `22` and Docker images use `node:22-alpine` (`engines.node: ">=22.15.0"`) | Satisfies Node 22 LTS baseline and OpenTelemetry ≥22.15 while permitting host verification on Node 24 | ADR-11, R-INF-02, R-GOV-02 | applied |
 | 2026-12-08 | T-002 | Secret rotation & git hygiene: previously committed `backend/.env` values (`JWT_SECRET`, empty `DB_PASSWORD`, `DB_USER=root`) treated as leaked and removed from HEAD; fresh secrets will be generated via `scripts/gen-secrets.sh` (T-004); git history NOT rewritten (`.git` = 26.17 MB) | Follows OQ-19 / R-SEC-28 without destructive history rewrite | R-SEC-07, R-SEC-28, OQ-19 | applied |
+| 2026-12-08 | T-003 | Pin `vitest@2.1.9` (`globals: true` in `backend/vitest.config.mjs` for CJS `require()` tests), `eslint@8.57.1` (retained major), `prettier@3.10.2`, `supertest@7.3.2`, `jsdom@25.0.1` | Latest `vitest@5.1.2` requires `vite >=6.4`, incompatible with retained `vite@5` (R-GOV-05); all MIT licensed | R-GOV-05, R-GOV-07, R-TEST-01, OQ-20 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 
@@ -90,7 +91,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-13 | in-memory `Map` for status | T-102 | open |
 | D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | open |
 | D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | open |
-| D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | open |
+| D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | partial (T-003 fixed deps + Vitest; CI lockfile step in T-021) |
 | D-17 | README claims features that do not run | T-904 | open |
 | D-18 | raw `error.message` returned to clients | T-012 | open |
 | D-19 | validation only on 3 routes; no body schemas | T-013 | open |

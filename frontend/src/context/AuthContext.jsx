@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from 'react';
+import { createContext, useState, useEffect, useContext } from 'react';
 import axios from 'axios';
 
 const AuthContext = createContext(null);
@@ -83,6 +83,7 @@ export const AuthProvider = ({ children }) => {
 );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components -- legacy context replaced in T-019
 export const useAuth = () => {
   const context = useContext(AuthContext);
 

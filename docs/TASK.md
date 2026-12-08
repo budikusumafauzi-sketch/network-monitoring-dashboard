@@ -26,7 +26,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: `git ls-files` has no `node_modules`/`.env`; `npm ci` works in both packages from a clean checkout; dev/build still start; log entry on rotation.
   Verify: `git ls-files | grep -E '(^|/)node_modules/|(^|/)\.env$'` empty; `du -sh .git` noted.
 
-- [ ] **T-003 Node baseline and tooling** · M · deps T-002
+- [x] **T-003 Node baseline and tooling** · M · deps T-002 — *Evidence (2026-12-08): `.nvmrc` (`22`), `engines.node >=22.15.0`, moved `nodemon`/`sequelize-cli`/`pino-pretty` to `devDependencies`, added ESLint 8 + Prettier + Vitest 2.1.9 + smoke tests + full npm scripts, updated `AGENTS.md` §11. `BE_LINT=0 BE_TEST=0 FE_LINT=0 FE_TEST=0 FE_BUILD=0`.*
   Refs: ADR-11, R-CODE-10/13, AGENTS §11.
   Do: `.nvmrc` 22; `engines` fields; move `nodemon`/`sequelize-cli` to devDependencies; regenerate lockfiles; ESLint + Prettier configs; Vitest with a smoke test in both packages; npm scripts (`lint`, `test`, `db:migrate`, `db:migrate:undo`, `db:migrate:undo:all`, `db:seed:demo`, `admin:create`); update the AGENTS §11 table to real commands.
   AC: `npm run lint && npm test` pass in both packages; scripts documented.
