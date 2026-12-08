@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment & secrets (never commit real secrets; keep .env.example)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build & test outputs
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Backups & local archives
+backups/
+archive/
+
+# Local generated secrets / evidence with credentials
+DOKUMEN INFORMASI/_local/
+
+# Local TLS keys/certs
+infra/nginx/certs/*.key
+infra/nginx/certs/*.crt
+infra/nginx/certs/*.pem
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

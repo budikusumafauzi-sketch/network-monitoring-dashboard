@@ -20,7 +20,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: tag/branch exist; documents in place; `step0` line in Decision Log.
   Verify: `git tag`, `git branch`, `ls`.
 
-- [ ] **T-002 Repository hygiene and secret rotation** · M · deps T-001
+- [x] **T-002 Repository hygiene and secret rotation** · M · deps T-001 — *Evidence (2026-12-08): `.gitignore` added; 14,943 tracked `node_modules` files untracked; deleted `backend/.env`, `backend/structure.txt`, `frontend/src_backup/`, `frontend/{App,main}.{jsx}`, `frontend/{App,index}.css`, `frontend/src/main.js`; `git ls-files` matches for `node_modules/` and `.env` = 0; `.git` size 26.17 MB (no rewrite per OQ-19); `npm ci` ok in both packages + `vite build` ok (1.24s); secret rotation logged.*
   Refs: D-01, D-02, D-15, D-20, R-SEC-07/28, R-CODE-13.
   Do: add `.gitignore` (`node_modules`, `.env`, `dist`, `coverage`, `backups`, `DOKUMEN INFORMASI/_local`); `git rm -r --cached` backend/frontend `node_modules`; remove tracked `backend/.env`, `backend/structure.txt`, `frontend/src_backup/`, root-level duplicate frontend files (`App.jsx`, `main.jsx`, `App.css`, `index.css`, `src/main.js`) **after grepping that nothing imports them**; treat every previously committed secret as leaked: generate new values (never reuse `supersecret`); no history rewrite (OQ-19).
   AC: `git ls-files` has no `node_modules`/`.env`; `npm ci` works in both packages from a clean checkout; dev/build still start; log entry on rotation.
