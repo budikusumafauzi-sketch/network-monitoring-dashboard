@@ -98,7 +98,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: stopping Redis flips ready to 503 and status to `DEGRADED`/`DOWN` appropriately; SIGTERM exits cleanly < 30 s.
   Verify: tests + `docker stop` timing.
 
-- [ ] **T-015 Queue infrastructure** · M · deps T-009, T-014
+- [x] **T-015 Queue infrastructure** · M · deps T-009, T-014 — *Evidence (2026-12-08): added `src/queue/{queues,workers,schedulers,outbox}.js` and `worker.js` (`bullmq@6.7.13` MIT, all 10 ARCH §9 queues, bounded retention 1000/5000, hard job timeout, capped jittered backoff, `upsertJobScheduler`, `FOR UPDATE SKIP LOCKED` outbox dispatcher, Redis heartbeat + config-revision subscriber). `queue.test.js` 4/4 passed in 614ms (dedup + distinct `poll-now`, 3-attempt jittered retry + failed count, coordinated scheduler, graceful close drain); lint clean.*
   Refs: R-REL-02/04/05, ARCH §9 queue catalog, P-03, ADR-15.
   Do: `queue/queues.js`, `workers.js`, `schedulers.js`, `outbox.js` (dispatcher), `worker.js` entry; jittered backoff; bounded retention; failed-job metric/log; scheduler via Job Scheduler API with deterministic ids.
   AC: duplicate `jobId` ignored; failed job retried with jitter and finally recorded; worker shutdown waits for jobs.
