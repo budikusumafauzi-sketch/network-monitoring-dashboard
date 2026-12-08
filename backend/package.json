@@ -47,7 +47,7 @@
     "nodemailer": "^10.6.4",
     "ping": "^0.4.4",
     "pino": "^8.19.0",
-    "pino-http": "^9.0.0",
+    "pino-http": "^11.0.0",
     "rate-limit-redis": "^6.0.2",
     "sequelize": "^6.37.1",
     "socket.io": "^4.8.4",
