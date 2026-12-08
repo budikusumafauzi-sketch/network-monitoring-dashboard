@@ -162,6 +162,10 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: owner G0 `FEEDBACK`, R-SEC-13, T-020.
   Do: repeat `Referrer-Policy` and `Permissions-Policy` in every Nginx `location` block declaring `add_header`; rebuild and re-verify live headers.
 
+- [x] **T-fix-2 Resolve `BLK-03` using Playwright with bundled Chromium & fix font CSP inlining** · S · deps T-019, T-020 — *Evidence (2026-12-08): installed `playwright@1.65.2` (Apache-2.0, `engines.node >=20`, `devDependencies` in `frontend/package.json`) + bundled Chromium (`PW_INSTALL=0 PW_CHROMIUM=0`), added `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1` in `frontend/Dockerfile` build stage, and set `build.assetsInlineLimit: 0` in `frontend/vite.config.ts` after Playwright caught Vite inlining `<4 KB` `@fontsource` subsets against strict CSP `font-src 'self'`. Re-verified live `https://localhost/` (`1292×860`, DPR 1): `/login` redirect, dark HUD, `DEMO DATA` badge, no Register link, all 3 self-hosted fonts loaded, authenticated AppShell (`6` nav links, `Live Sync`, `RTT`, UTC clock, `SYS NOMINAL`, `DEMO DATA`, `AR` avatar), `localStorage=0` & `sessionStorage=0` pre/post-login, `/devices` & `/settings` lazy transitions, 0 CSP console errors, 0 page errors, 0 failed requests. Screenshots saved to `DOKUMEN INFORMASI/_evidence/g0-login.png` and `g0-shell.png`; `BLK-03` marked `resolved`.*
+  Refs: owner G0 `FEEDBACK`, R-GOV-07, R-SEC-05, R-SEC-13, R-TEST-07.
+  Do: adopt Playwright + bundled Chromium for visual QA (`T-118` & G0 shell check), log decision, mark `BLK-03` resolved, store G0 screenshots.
+
 **GATE G0** (WORKFLOW §6) — run the gate, record in `TODO.md` §Gates, write the checkpoint report, **STOP for owner review** (WORKFLOW §6a).
 
 ---

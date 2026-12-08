@@ -24,6 +24,8 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
+    // Keep all @fontsource woff2/woff subsets as separate /assets/* files so strict CSP `font-src 'self'` blocks nothing (R-SEC-13).
+    assetsInlineLimit: 0,
     rollupOptions: {
       output: {
         manualChunks: {
