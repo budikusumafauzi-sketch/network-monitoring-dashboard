@@ -1,0 +1,139 @@
+# TODO — Living Status Board, Decision Log, Defects, Blockers
+
+| Item | Value |
+|---|---|
+| Version | 1.1 (created 2 Dec 2026) |
+| Purpose | The single live status view. The agent updates it at the start and end of every session and after every task (R-DOC-02). It never asks questions here: open points become **Decision Log** lines (R-GOV-02) or **Blockers** (R-GOV-03). |
+| Detailed task specs | `TASK.md` (checkboxes live there; this file summarizes) |
+
+---
+
+## 1. Status board
+
+| Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
+|---|---|---|---|---|---|---|
+| P0 Foundation | G0 | T-001…T-022 (22) | 1 | 0 | ☐ not run | — |
+| P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
+| P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
+| P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
+| Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
+
+Current task: `T-002` · Last session: 2026-12-08 · Last commit: `T-001` · Mode under test: DEMO
+
+## 2. Gates evidence (agent fills; WORKFLOW §6)
+
+| Gate | Run date | Result | Evidence (paths, command outputs) | Fix tasks created |
+|---|---|---|---|---|
+| G0 | | | | |
+| G1 | | | | |
+| G2 | | | | |
+| G3 | | | | |
+| GF | | | | |
+
+## 3. Decision Log (agent appends; the owner may edit a line to override — the agent then adapts)
+
+Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults from `PRD.md` §11 are pre-registered below with status `default applied`; the agent changes the status to `overridden by owner` only if a line is edited.
+
+| Date | Task | Decision | Rationale | Ref | Status |
+|---|---|---|---|---|---|
+| 2026-12-02 | docs | **Autonomy:** the agent never asks for confirmation | owner order | R-GOV-01, AGENTS §0 | in force |
+| 2026-12-02 | docs | **Language:** English for all documents | owner order | R-DOC-01 | in force |
+| 2026-12-02 | docs | OQ-01 keep restyled Login, public registration off, remove Register | designs lack auth screens | PRD §11 | default applied |
+| 2026-12-02 | docs | OQ-02 composite Network Health formula (weights configurable) | design numbers conflict | DESIGN §8.1 | default applied |
+| 2026-12-02 | docs | OQ-03 Security Gateway counted under Servers chip | 8+24+18+8=58 | DESIGN I-07 | default applied |
+| 2026-12-02 | docs | OQ-04 Control Plane CPU = platform host; Telemetry Buffer = Redis memory | only sensible real sources | DESIGN OV-27/28 | default applied |
+| 2026-12-02 | docs | OQ-05 Snapshot Report = JSON + print view | smallest viable | DESIGN OV-29 | default applied |
+| 2026-12-02 | docs | OQ-06 Raw Netflow Diagnostics = drawer on Topology | no extra page | DESIGN TP-15 | default applied |
+| 2026-12-02 | docs | OQ-07 Heartbeat Interval = realtime flush + collector heartbeat | only meaningful meaning | SCHEMA §9 | default applied |
+| 2026-12-02 | docs | OQ-08 Edge Threat Filter `Not Configured` until a security source exists | no invented data | R-DATA-07 | default applied |
+| 2026-12-02 | docs | OQ-09 authorization dialog on subnet/device add | scanning safety | R-SEC-18 | default applied |
+| 2026-12-02 | docs | OQ-10 FIDO2 in P2 via WebAuthn; `Not Enforced` before | honest status | T-208 | default applied |
+| 2026-12-02 | docs | OQ-11 Tempo as tracing backend (optional profile) | traces need a backend | ADR-10 | default applied |
+| 2026-12-02 | docs | OQ-12 Space Grotesk + JetBrains Mono + Material Symbols, self-hosted | closest to drawn glyphs, CSP-safe | DESIGN §1 | default applied |
+| 2026-12-02 | docs | OQ-13 minimal device details drawer | PRD lists Device Details | DESIGN UA-6 | default applied |
+| 2026-12-02 | docs | OQ-14 honest integrity text instead of HSM claim | no false claims | DESIGN ST-24 | default applied |
+| 2026-12-04 | docs | OQ-15 (revised) role `user` = read-only default for public registration and legacy accounts; `admin` unchanged; new `operator`, `triage` | owner spec §7.5 says public registration yields role `user` | SCHEMA §3, ARCH §7 | default applied |
+| 2026-12-02 | docs | OQ-16 Escalate in Logs Inspector + automatic SLA escalation | as designed | DESIGN LG-15 | default applied |
+| 2026-12-02 | docs | OQ-17 local NDJSON.gz archive; S3-compatible adapter optional | no credentials available | ADR-14 | default applied |
+| 2026-12-02 | docs | OQ-18 Email channel `Not Configured` until SMTP env present | no invented provider | PRD §11 | default applied |
+| 2026-12-02 | docs | OQ-19 no git history rewrite; rotate secrets only | avoid destructive rewrite | R-SEC-28 | default applied |
+| 2026-12-02 | docs | OQ-20 Vitest for frontend and backend | one toolchain | R-TEST-01 | default applied |
+| 2026-12-02 | docs | OQ-21 deterministic DEMO replay ticker with DEMO badge | "live" feel without fake LIVE | SCHEMA §10 | default applied |
+| 2026-12-04 | docs | OQ-22 Alert History reachable through an Active/History toggle (UA-13) | owner spec §16 lists Alert History; design has no control | DESIGN UA-13 | default applied |
+| 2026-12-04 | docs | OQ-23 Zod for bodies/env/sockets/frontend; express-validator retained for params/query/headers | owner keeps express-validator and asks for Zod payload validation | ADR-04 | default applied |
+| 2026-12-04 | docs | OQ-24 Pino warn+ records persisted into `EventLogs` as `application` | owner spec: Pino and syslog both reachable in Live Logs | ADR-24 | default applied |
+| 2026-12-04 | docs | OQ-25 design image names exactly as in DESIGN §1, extension `.png` | owner order | R-GOV-13 | in force |
+| 2026-12-06 | docs | **Model identity:** target agent is Gemini 4 Neon, Extra (`xhigh`); any mention of "Hydrogen" or another model name in the documents is ignored | owner order | R-GOV-15 | in force |
+| 2026-12-06 | docs | **Review language:** Phase Checkpoint Reports and the final report are in Indonesian; everything else stays English | owner order | R-DOC-01, WORKFLOW §6a | in force |
+| 2026-12-05 | docs | **Phase checkpoints:** continuous work inside a phase; stop for owner review at G0, G1, G2, G3, GF; resume with `CONTINUE` (+ `FEEDBACK:` lines); no questions at checkpoints | owner order | R-GOV-14, WORKFLOW §6a | in force |
+| 2026-12-08 | T-001 | step0: rules+skill loaded via AGENTS.md auto-load + moved `RULES.md` → `.agents/rules/RULES.md` (43,893 B; note Antigravity 24 KB per-file auto-inline cap — read full file explicitly); `noc-engineering` skill auto-discovered at `.agents/skills/noc-engineering/SKILL.md` | `RULES.md` was not auto-loaded from root; applied WORKFLOW §3 | WORKFLOW §3, R-GOV-01 | in force |
+| 2026-12-08 | T-001 | Keep default git branch `master` (tracking `origin/master`) instead of renaming to `main`; commit per task `T-xxx: ...` | Smallest, most reversible choice matching existing remote default branch | R-GOV-02, R-GOV-10 | applied |
+| 2026-12-08 | T-001 | Host Node.js is `v24.19.0` (npm `11.17.0`); `.nvmrc` set to `22` and Docker images use `node:22-alpine` (`engines.node: ">=22.15.0"`) | Satisfies Node 22 LTS baseline and OpenTelemetry ≥22.15 while permitting host verification on Node 24 | ADR-11, R-INF-02, R-GOV-02 | applied |
+
+## 4. Defects register (from ARCHITECTURE §13; agent updates status)
+
+| ID | Defect | Fix task | Status |
+|---|---|---|---|
+| D-01 | `node_modules` committed (14,943 files) | T-002 | open |
+| D-02 | `backend/.env` committed | T-002, T-004 | open |
+| D-03 | `startMonitoring()` never called | T-102 | open |
+| D-04 | device controller stubs, hardcoded data | T-101 | open |
+| D-05 | `GET /api/devices` unauthenticated | T-011 | open |
+| D-06 | register accepts `role` | T-010 | open |
+| D-07 | `protect` logs Authorization header; null-user crash | T-011 | open |
+| D-08 | wildcard CORS, no Helmet/rate limit/body limit | T-012 | open |
+| D-09 | Pino always pretty (not JSON) | T-005 | open |
+| D-10 | Dockerfiles: Node 18, root, no healthcheck/.dockerignore | T-020 | open |
+| D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | open |
+| D-12 | no migrations/pool; root DB user, empty password | T-006 | open |
+| D-13 | in-memory `Map` for status | T-102 | open |
+| D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | open |
+| D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | open |
+| D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | open |
+| D-17 | README claims features that do not run | T-904 | open |
+| D-18 | raw `error.message` returned to clients | T-012 | open |
+| D-19 | validation only on 3 routes; no body schemas | T-013 | open |
+| D-20 | secrets in public git history | T-002 | open (rotate; no rewrite) |
+
+## 5. Blockers register (`BLOCKED-EXTERNAL` / `BLOCKED-TECHNICAL`)
+
+The agent never asks about these. Each row names the exact owner action; the same text is mirrored in `DOKUMEN INFORMASI/17-external-blockers.md`.
+
+| ID | Task | Type | Missing item / finding | Owner action when convenient | Honest UI state meanwhile | Status |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+Likely entries to watch for: DESIGN MASTER images absent (T-118) · Linux host/real device for ICMP/SNMP/syslog/flow/LLDP tests (T-119) · SMTP, Slack, PagerDuty credentials (T-103) · S3 bucket (T-203) · TLS certificate/domain (T-020, T-210) · GitHub Actions/remote host access (T-021, T-207).
+
+## 6. Document corrections (R-GOV-06c)
+
+Factual errors found in the ten documents are recorded here (never silently edited elsewhere).
+
+| Date | Document §| Problem | Correction applied |
+|---|---|---|---|
+| 2026-12-03 | SKILL P-07 | RFC 5424 parser put STRUCTURED-DATA (`-` or `[...]`) into the message | regex gained an SD group (message = group 9, `structured_data` returned, BOM stripped); 4 cases tested |
+| 2026-12-03 | SKILL P-04, TASK T-102 | proposed TEST-NET `192.0.2.1` as a guaranteed "down" target; it **replied** in the build sandbox | `probeIcmp` takes an injectable `pinger`; down paths tested with a fake pinger / fake `ping` in `PATH` |
+| 2026-12-03 | SKILL P-10, RULES R-DB-06/07, TASK T-103 | "INSERT then UPDATE on duplicate" in one transaction deadlocked under 20 concurrent transactions | update-first + insert-if-none + retry in a new transaction (also retry `ER_DUP_ENTRY`); stable over 3 runs |
+| 2026-12-03 | SKILL (all) | library API claims were unverified | verified against installed packages; see SKILL "Verification log" |
+| 2026-12-04 | RULES R-GOV-05, ARCH ADR-04, TASK T-013/T-120 | compliance review against the owner's original prompt: plan replaced `express-validator` and omitted Pino Pretty from the retained list | both retained; validation boundary defined (R-CODE-07, ADR-04) |
+| 2026-12-04 | SCHEMA §3, PRD §4, ARCH §7 | public registration mapped to `triage`; owner specified `user` | role `user` added as read-only default; no legacy remap |
+| 2026-12-04 | PRD/DESIGN/TASK | Alert History, application logs in Live Logs, Alert Thresholds, Collector Configuration, packet rate had no explicit path | FR-AL-07/08, FR-LG-07, UA-13/14, ADR-24, `in_pps/out_pps` added |
+| 2026-12-04 | RULES, ARCH §10 | missing: DB TLS, staging environment, frontend/WebSocket health, source-device attribution, request-spike alert, schema validation | added (R-SEC-14, R-INF-10, R-REL-13, R-DATA-05, R-OBS-04, R-DB-01) |
+| 2026-12-04 | ARCH ADR-23 | per-device lock could look like a general distributed lock | documented as a bounded overlap guard only |
+| | | | |
+
+## 7. Parking lot (NOT approved, NOT to be implemented — R-GOV-08)
+
+Ideas that appeared during analysis and are intentionally excluded until the owner edits this section into scope:
+- Multi-tenancy / multiple clusters in one install.
+- Native mobile app and dedicated mobile layouts.
+- Direct device configuration/remediation (SSH/NETCONF) — forbidden by R-SEC-19.
+- AI-assisted root-cause analysis.
+- Tag-based device grouping (`DeviceTags` not in any design).
+- Status page for external stakeholders.
+
+## 8. Session log (agent appends one line per session)
+
+`date | session start task | session end task | tasks done | notes`
+
+| 2026-12-08 | T-001 | in progress | T-001 | Started autonomous P0 run on Windows (Node v24.19.0, Docker Desktop launched); `docs/DESIGN MASTER/` not yet present (will affect P1/T-118 if still absent) |

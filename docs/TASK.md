@@ -1,0 +1,312 @@
+# TASK — Numbered Work Backlog (Executable Specification)
+
+| Item | Value |
+|---|---|
+| Version | 1.1 (2 Dec 2026) |
+| How to use | Work top to bottom, respecting `deps` and gates (WORKFLOW §6). One task at a time. Tick `[x]` only with evidence in the report (AGENTS §7). Never ask the owner (AGENTS §0). Work continues without stops **inside** a phase; at each GATE line stop at the review checkpoint (WORKFLOW §6a, R-GOV-14). |
+| Status tags | `[ ]` todo · `[x]` done · `BLOCKED-EXTERNAL: <item>` · `BLOCKED-TECHNICAL: <finding>` (add inline next to the task title) |
+| Size | S ≤ 0.5 day · M ≈ 1 day · L ≈ 2–3 days (guide only) |
+| Notation | `Refs` = documents/rules to read first · `AC` = acceptance criteria (all must hold) · `Verify` = how evidence is produced |
+
+Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T-007 → T-008 → T-009 → T-010 → T-011 → T-012 → T-013 → T-014 → T-015 → T-016 → T-017 → T-018 → T-019 → T-020 → T-021 → T-022 → G0 → P1 …**
+
+---
+
+# PHASE P0 — FOUNDATION (gate G0)
+
+- [x] **T-001 Baseline and safety net** · S — *Evidence (2026-12-08): tag `pre-rebuild` & branch `backup/pre-rebuild` at `d7f3f45`; 10 project docs verified; `RULES.md` moved to `.agents/rules/RULES.md` per WORKFLOW §3; `step0` + branch/Node decisions logged in `TODO.md`.*
+  Refs: AGENTS §10, WORKFLOW §2–§4, R-GOV-11.
+  Do: tag `pre-rebuild`, branch `backup/pre-rebuild`; place the ten documents at the ARCHITECTURE §12 paths; add the Decision Log table to `TODO.md`; run Step 0 (WORKFLOW §3).
+  AC: tag/branch exist; documents in place; `step0` line in Decision Log.
+  Verify: `git tag`, `git branch`, `ls`.
+
+- [ ] **T-002 Repository hygiene and secret rotation** · M · deps T-001
+  Refs: D-01, D-02, D-15, D-20, R-SEC-07/28, R-CODE-13.
+  Do: add `.gitignore` (`node_modules`, `.env`, `dist`, `coverage`, `backups`, `DOKUMEN INFORMASI/_local`); `git rm -r --cached` backend/frontend `node_modules`; remove tracked `backend/.env`, `backend/structure.txt`, `frontend/src_backup/`, root-level duplicate frontend files (`App.jsx`, `main.jsx`, `App.css`, `index.css`, `src/main.js`) **after grepping that nothing imports them**; treat every previously committed secret as leaked: generate new values (never reuse `supersecret`); no history rewrite (OQ-19).
+  AC: `git ls-files` has no `node_modules`/`.env`; `npm ci` works in both packages from a clean checkout; dev/build still start; log entry on rotation.
+  Verify: `git ls-files | grep -E '(^|/)node_modules/|(^|/)\.env$'` empty; `du -sh .git` noted.
+
+- [ ] **T-003 Node baseline and tooling** · M · deps T-002
+  Refs: ADR-11, R-CODE-10/13, AGENTS §11.
+  Do: `.nvmrc` 22; `engines` fields; move `nodemon`/`sequelize-cli` to devDependencies; regenerate lockfiles; ESLint + Prettier configs; Vitest with a smoke test in both packages; npm scripts (`lint`, `test`, `db:migrate`, `db:migrate:undo`, `db:migrate:undo:all`, `db:seed:demo`, `admin:create`); update the AGENTS §11 table to real commands.
+  AC: `npm run lint && npm test` pass in both packages; scripts documented.
+  Verify: command output.
+
+- [ ] **T-004 Configuration and secrets generation** · M · deps T-003
+  Refs: R-INF-11, R-SEC-07, ARCH §10 env groups, D-02.
+  Do: `config/env.js` (Zod, fail fast, mode-aware DB names); root `.env.example` listing every variable (required vs optional); production guard rejecting weak/short `JWT_SECRET`; `scripts/gen-secrets.sh` (writes `.env` and `DOKUMEN INFORMASI/_local/secrets.generated.md`, git-ignored); remove hardcoded ports.
+  AC: invalid/missing env → process exits with a clear list; tests cover guard; `.env.example` contains no real secret.
+  Verify: unit tests + run server with a bad env.
+
+- [ ] **T-005 Logging** · S · deps T-004
+  Refs: D-09, R-OBS-01, R-CODE-14.
+  Do: Pino JSON to stdout, pretty only when `NODE_ENV=development`; redaction paths (`authorization`, `password`, `token`, `*_enc`, `key`); `pino-http` with `X-Request-Id`; replace all `console.log`.
+  AC: no `console.log` in `src`; test proves redaction; fields `time, level, msg, req_id, mode, service` present.
+  Verify: run a request; grep logs for a test token → none.
+
+- [ ] **T-006 Database layer** · M · deps T-004
+  Refs: D-12, R-DB-01…05/11, ADR-02.
+  Do: `.sequelizerc`; `config/database.js` (mode → DB name, pool `max/min/acquire/idle/evict`, `timezone '+00:00'`, utf8mb4, `dialectOptions` timeouts, single instance); app DB user (non-root) created by compose/init; migration **M-001**; remove `sql/init.sql` reliance and any `sync()`; DB ping helper.
+  AC: migrations run on a clean MySQL 8 for both DB names; app connects as non-root; pool config visible; no raw `root`.
+  Verify: `db:migrate` output; `SHOW GRANTS`; `SELECT @@time_zone`.
+
+- [ ] **T-007 Core schema migrations** · L · deps T-006
+  Refs: SCHEMA §2–§4, §8, §11 (M-002, M-003, M-004, M-013), R-DB-02/03.
+  Do: implement M-002 (users), M-003 (RefreshTokens, AuditLogs), M-004 (DeviceGroups, MonitoredSubnets, CredentialProfiles, Devices alter), M-013 (SystemSettings, NotificationChannels, CollectorSources); data backfill for legacy roles (`user`→`triage`).
+  AC: up/down/up passes on empty and on a DB seeded with legacy rows; FK types equal targets; columns match SCHEMA; all indexes of SCHEMA §3–§8 exist (owner P0 item "database indexes"); a schema-validation test compares the models with the migrated DB (R-DB-01).
+  Verify: `DESCRIBE`, migration round-trip, legacy-data fixture test.
+
+- [ ] **T-008 Models** · M · deps T-007
+  Refs: SCHEMA, R-CODE-04, D-14.
+  Do: grouped model files (`auth`, `inventory`, `system` now; `telemetry`, `events` later) + `models/index.js` associations (explicit `onDelete`); remove legacy model files; serializers allowlist helpers.
+  AC: association tests pass; no model exposes `password_hash`/`*_enc` via default `toJSON`.
+  Verify: Vitest.
+
+- [ ] **T-009 Redis module and cache helper** · S · deps T-004
+  Refs: ARCH §6.1, P-12, R-REL-16.
+  Do: `config/redis.js` (mode DB index, key prefix builder, backoff reconnect, ping); cache helper with stampede lock; `.env` wiring.
+  AC: 100 concurrent `cached()` calls → one loader execution; reconnect after Redis restart.
+  Verify: test + manual restart.
+
+- [ ] **T-010 Authentication** · L · deps T-007, T-008, T-009
+  Refs: D-06, R-SEC-01/04/05/06/20, P-14, ARCH §7.
+  Do: `/api/auth/login|refresh|logout|me`; bcrypt cost 12; password policy; lockout (Redis); refresh rotation + reuse detection; cookie flags; `X-Requested-With` check; `npm run admin:create` bootstrap (env creds, once); registration endpoint disabled unless `security.allow_public_registration` and then **forces `triage`**; audit entries.
+  AC: register with `role:"admin"` ignored and the new account gets role `user`; 5 failed logins lock 15 min; reused refresh revokes family; `alg:none` rejected; generic login error.
+  Verify: Supertest suite (R-TEST-09 auth subset).
+
+- [ ] **T-011 Authorization and middleware fixes** · M · deps T-010
+  Refs: D-05, D-07, R-SEC-02/03, ARCH §7 matrix.
+  Do: `config/permissions.js`; `authenticate` (verify token, load user from cache/DB, null-safe, session-revoked check); `authorize(permission)`; remove token logging; close every unauthenticated route except allowed list.
+  AC: every route has a permission test (allowed/denied per role); unauthenticated `GET /api/v1/devices` → 401.
+  Verify: generated matrix test over the route table.
+
+- [ ] **T-012 HTTP security stack** · M · deps T-005, T-009
+  Refs: D-08, D-18, R-SEC-12/13/15/16/25, R-API-08, P-13.
+  Do: Helmet; CORS allowlist; Redis-backed rate limiters per ARCH §8; `express.json({limit:'256kb'})`; request timeout; `trust proxy`; central error handler (no leaks); `X-Request-Id`.
+  AC: wildcard CORS gone; 429 behavior proven; 5xx bodies generic; headers present.
+  Verify: Supertest + `curl -I`.
+
+- [ ] **T-013 Validation layer** · M · deps T-012
+  Refs: D-19, R-CODE-07, R-API-02, P-02, ADR-04.
+  Do: `middleware/validate.js` with two helpers per R-CODE-07 / ADR-04: `validateBody(zodSchema)` and `checkRequest` for **express-validator** chains on params/query/headers (express-validator is retained core technology); Zod schemas for every existing route body and for env; unified `VALIDATION_ERROR` mapping; frontend `lib/schemas.ts` skeleton for response types.
+  AC: every route validates its inputs under the boundary rule (no field validated twice); `express-validator` still in `package.json` and used; invalid payloads → 400 with details.
+  Verify: tests per route.
+
+- [ ] **T-014 Health, meta, graceful shutdown** · S · deps T-009, T-013
+  Refs: R-REL-08/13, P-28.
+  Do: `/health/live`, `/health/ready` (DB, Redis, queue ping, worker/collector heartbeats), `/api/meta`, `/api/v1/platform/status` (`NOMINAL|DEGRADED|DOWN`), shutdown handler in `server.js`.
+  AC: stopping Redis flips ready to 503 and status to `DEGRADED`/`DOWN` appropriately; SIGTERM exits cleanly < 30 s.
+  Verify: tests + `docker stop` timing.
+
+- [ ] **T-015 Queue infrastructure** · M · deps T-009, T-014
+  Refs: R-REL-02/04/05, ARCH §9 queue catalog, P-03, ADR-15.
+  Do: `queue/queues.js`, `workers.js`, `schedulers.js`, `outbox.js` (dispatcher), `worker.js` entry; jittered backoff; bounded retention; failed-job metric/log; scheduler via Job Scheduler API with deterministic ids.
+  AC: duplicate `jobId` ignored; failed job retried with jitter and finally recorded; worker shutdown waits for jobs.
+  Verify: integration tests.
+
+- [ ] **T-016 Socket.IO gateway** · M · deps T-011, T-015
+  Refs: R-API-05, R-REL-12, ARCH §6.2, P-11.
+  Do: `realtime/socket.js`: auth handshake, room authorization, batching, Redis adapter, `v1:rtt.ping`, `v1:config.revision`, health events; limits.
+  AC: unauthenticated connect rejected; cross-replica delivery works; flood test bounded.
+  Verify: `socket.io-client` tests with two servers.
+
+- [ ] **T-017 Settings service and API** · L · deps T-013, T-016
+  Refs: SCHEMA §9, FR-ST-09, R-SEC-20, DESIGN ST-01…25 (backend part).
+  Do: settings catalog (Zod) with defaults; `GET/PUT /api/v1/settings`, reset-to-defaults, audit listing; atomic save + revision bump + `AuditLogs`; publish revision to workers/collectors; cache by revision; `seeders/initial.js` (defaults + default alert rules + sensitivity presets); integrity checksum (HMAC) for ST-24.
+  AC: invalid values rejected; revision increments once per save; workers observe the new revision ≤ 10 s; secrets never returned.
+  Verify: integration tests + two-process revision test.
+
+- [ ] **T-018 Seeder framework and mode guards** · M · deps T-008, T-017
+  Refs: R-DATA-01…04, P-16, ADR-02.
+  Do: `utils/prng.js`; seeder runner for `db:seed:demo`; `meta.data_mode` marker; startup guards for both modes; demo users (`@noc.demo`); refusal when run in LIVE.
+  AC: guard test: LIVE start fails with seed rows or demo users; DEMO seed refuses if mode ≠ demo; seeding twice is idempotent (skeleton dataset).
+  Verify: tests.
+
+- [ ] **T-019 Frontend foundation and app shell** · L · deps T-016, T-017
+  Refs: DESIGN §1–§4, §9 (UA-1…4), D-15, R-SEC-05, ADR-12.
+  Do: TypeScript + Vite config with proxy for `/api` and `/socket.io`; self-hosted fonts/icons; `tokens.css`; providers (React Query, in-memory auth with silent refresh, socket); React Router with six routes + `/login`; AppShell (Sidebar, Topbar with breadcrumb, search stub, Live Sync, RTT, clock, SYS pill, ModeBadge, avatar menu); UI primitives; lazy page placeholders with `data-dm` roots; Login page; remove `localStorage` token usage.
+  AC: shell matches DESIGN §3; unauthenticated → login; token not in storage; `npm run build` passes; component tests for shell states.
+  Verify: Vitest + screenshot of shell.
+
+- [ ] **T-020 Docker, Compose, Nginx** · L · deps T-014, T-019
+  Refs: D-10, D-11, R-INF-01…05, P-20, ARCH §10.
+  Do: environment matrix (ARCH §10: development/test/staging/production → compose file set + `.env.*` documented in `.env.example`; staging reuses the prod compose file with its own env file and GitHub environment); Nginx `/healthz`; backend + web Dockerfiles (multi-stage, non-root, healthcheck, `iputils`, tini); `.dockerignore`; compose base/override/prod with profiles `demo|live|observability|test|scale`, networks, volumes, resource limits, `sysctls` for ICMP, MySQL non-root user (no `MYSQL_USER=root`), Redis, healthchecks; `infra/nginx/nginx.conf` (TLS, WS, limits, CSP, SPA fallback); `scripts/gen-dev-cert.sh`.
+  AC: `docker compose --profile demo up -d --build` → all healthy; login works through Nginx over HTTPS; WebSocket connects; burst gets throttled; images pass Trivy for critical issues.
+  Verify: `docker compose ps`, curl, wscat.
+
+- [ ] **T-021 Continuous integration** · M · deps T-003, T-013
+  Refs: R-INF-08, P-21, OQ-20.
+  Do: `.github/workflows/ci.yml` (lint, tests with MySQL+Redis, build, migration up/down/up, seeder test, audit, secret scan, image build + Trivy); `dependabot.yml`; record test-framework decision (OQ-20).
+  AC: pipeline green on GitHub (or `BLOCKED-EXTERNAL: Actions unavailable` with all steps passing locally).
+  Verify: Actions run link or local command log.
+
+- [ ] **T-022 Backup and restore scripts** · S · deps T-006
+  Refs: R-INF-13, R-DB-12, SCHEMA §15, P-29.
+  Do: `scripts/backup.sh`, `scripts/restore.sh` (refuse non-empty target); secrets from env only.
+  AC: backup → restore into scratch DB → row counts equal.
+  Verify: script output.
+
+**GATE G0** (WORKFLOW §6) — run the gate, record in `TODO.md` §Gates, write the checkpoint report, **STOP for owner review** (WORKFLOW §6a).
+
+---
+
+# PHASE P1 — MONITORING AND SIX PAGES (gate G1)
+
+- [ ] **T-101 Inventory API** · L · deps G0
+  Refs: SCHEMA §4, FR-DV, DM DV-01…22 (backend), R-SEC-17/18, P-15.
+  Do: Devices CRUD (+ `DeviceStates` default `unknown`), list with search/filters/chips/pagination/sort allowlist (one query + grouped counts), summary endpoint, details endpoint (interfaces, recent alerts/events), CSV/JSON export (CSV-injection safe, streaming, ≤ 50k), CredentialProfiles CRUD (encrypted), subnets CRUD with mandatory authorization fields; Idempotency-Key on create.
+  AC: ≤ 3 SQL queries for the list endpoint (test); cascade rules per SCHEMA; secrets never returned; admin-only mutations.
+  Verify: integration tests + query-count test.
+
+- [ ] **T-102 ICMP collector and status engine** · L · deps T-101, T-015
+  Refs: D-03, D-13, R-REL-03/05/15, R-DATA-11, P-04, ARCH §4, migrations M-005 (+ M-007 part).
+  Do: tables `DeviceStates`, `DeviceInterfaces`, `MonitoringChecks`; scheduler fan-out with `jobId` per bucket; probe job (3 probes, 0.2 s); state in Redis + DB, per-device lock; consecutive-failure transitions with sensitivity presets; remove the in-memory `Map`; `POST /api/v1/monitoring/poll-now` (idempotent, rate-limited); collector heartbeat into `CollectorSources`; metrics; `v1:device.state` events; **`startMonitoring` equivalent actually started in `worker.js`**.
+  AC: stopping a target → `down` after N cycles with `ERR_TIMEOUT`; recovery → `up`; two workers → one transition; cycle for 58 devices ≤ 80% of 5 s; no leaked handles in a 10-min test.
+  Verify: integration with loopback (up) and an injected fake pinger / fake `ping` in `PATH` for the down path (never rely on TEST-NET addresses: they answered in the build sandbox); race test; metrics.
+
+- [ ] **T-103 Alert engine and notifications** · L · deps T-102
+  Refs: FR-AE, SCHEMA §7, P-10, R-SEC-17/19, ADR-13/15, migrations M-011, M-012.
+  Do: `AlertRules`, `Alerts` alter, `AlertEvents`, `OutboxEvents`; engine (dedup with `active_key`, flap damping, SLA sweep, escalation); outbox dispatcher; notifier: Email (nodemailer), Slack webhook, PagerDuty Events API v2, generic webhook (HMAC) with SSRF guard + timeouts + jittered retry + `delivery_key`; channel CRUD + `POST /:id/test`; Alerts API (list/summary/detail/ack/assign/escalate/resolve/ack-warnings) + `v1:alert.*`; remediation = webhook dispatch only, default OFF.
+  AC: one open alert per target under 20 concurrent transactions (`occurrence_count` = 20, no deadlock error surfaced, using the update-first + retry pattern of SKILL P-10); timeline complete; retries idempotent; private-IP webhook blocked unless allowlisted; Triage cannot resolve/assign.
+  Verify: integration tests with a local mock HTTP receiver and a mock SMTP (e.g. a local test SMTP sink).
+
+- [ ] **T-104 SNMPv3 collector** · L · deps T-101, T-015
+  Refs: R-SEC-09, R-DATA-10/12, P-05, P-06, P-30, migration M-007 rest.
+  Do: capability probe; identity/model/firmware; interface discovery with `poll_class`; fast/normal polling; counters in Redis → `InterfaceMetrics` (bps, **pps**, errors, discards); CPU/memory/TCP/BGP/OSPF where `ok`; `DeviceMetrics`; sessions always closed; jittered retries.
+  AC: against `snmpd` v3: identity and interface counters correct; wrong credentials → `error` capability, no crash; unsupported OID → `unsupported`; wrap/reset tests pass.
+  Verify: container test + unit tests.
+
+- [ ] **T-105 Aggregation and Network Health** · M · deps T-102, T-104
+  Refs: SCHEMA §6 (`MetricRollups`), DESIGN §8.1–§8.4, migration M-008.
+  Do: rollup jobs 1m/5m/1h/1d (upsert, recompute last 2 buckets) including **traffic aggregation** (interface in/out bandwidth per bucket); `network.*`, `device.*`, `interface.*` metrics; health formula; availability; bandwidth endpoint; independent SQL recomputation helpers.
+  AC: formula tests (normal, boundary, empty); recomputation within tolerance; rollups idempotent.
+  Verify: Vitest + SQL queries.
+
+- [ ] **T-106 Syslog collector and ingest** · L · deps T-015, T-101
+  Refs: R-DATA-13/14, ADR-18, P-07, migration M-010.
+  Do: `collector.js` entry; UDP (and optional TCP) listener with allowlist by device IP; parser; queue `ingest-events`; collapse duplicates; severity map; `EventLogs` writes; raw ingest counters → `events.rate` rollups; heartbeat; per-source rate limit.
+  AC: `nc -u` message → row within 5 s; unknown source dropped and counted; flood bounded; parse errors counted.
+  Verify: integration tests + flood test.
+
+- [ ] **T-107 Logs API and event sources** · M · deps T-106, T-103
+  Refs: FR-LG, DM LG-01…16 (backend), R-SEC-11, R-SEC-21.
+  Do: Pino application-log sink (warn+, non-blocking, bounded, ADR-24) into `EventLogs` (`source_type='application'`); list with cursor `(occurred_at,id)`, filters (including `source:` and `class:` tokens), bounded regex, stats (counts, ingest rate, buffer, velocity), detail with joins, export (anonymization), status transitions and alert events written to `EventLogs`; `v1:log.batch`.
+  AC: SQL-injection and ReDoS payloads handled; anonymization toggles masking; cursor pagination stable under inserts.
+  Verify: tests.
+
+- [ ] **T-108 NetFlow/IPFIX/sFlow collector** · L · deps T-106
+  Refs: ADR-08, R-GOV-07, R-DATA-13, P-08, migration M-009.
+  Do: decoders (v5, v9, IPFIX, sFlow decision) in `collectors/decoders.js`; bounded template cache; exporter allowlist; rate caps; `TrafficFlows` batch ingest; raw diagnostics API.
+  AC: fixture packets decode to expected values; unknown exporter rejected; template-less data counted; no GPL dependency (`npm ls` license check).
+  Verify: fixtures + generator script.
+
+- [ ] **T-109 Topology service** · L · deps T-104
+  Refs: FR-TP, SCHEMA §5, P-09, migration M-006.
+  Do: LLDP/CDP discovery job; link upsert/aging; manual links and positions API; groups; link status/utilization; `GET /api/v1/topology`; topology events; discovery age tracking.
+  AC: `lldpd` fixture creates correct link; stale link goes `down` after 3 cycles; manual link flagged `source='manual'`.
+  Verify: integration tests.
+
+- [ ] **T-110 Overview API and page (PG-1)** · L · deps T-105, T-107, T-109, T-019
+  Refs: DESIGN §5 (OV-01…30), P-17/P-18.
+  Do: aggregated `/api/v1/overview` (cached 3 s) + socket events; page with all OV elements; Poll Now; Snapshot Report; platform metrics (CPU, Redis memory).
+  AC: every OV id present with `data-dm` root and honest states; numbers equal PG-2/PG-5 where shared; the **Thresholds** button opens the Alert Thresholds drawer (OV-30, UA-14) backed by `GET/PUT /api/v1/alert-rules`.
+  Verify: component tests + API tests.
+
+- [ ] **T-111 Devices page (PG-2) and details drawer** · L · deps T-101, T-019
+  Refs: DESIGN §6.1 (DV-01…22), UA-6.
+  AC: all DV ids; export works; DOWN row styling; one data fetch per page change.
+
+- [ ] **T-112 Topology page (PG-3)** · L · deps T-109, T-019
+  Refs: DESIGN §6.2 (TP-01…16), P-19, UA-7/8.
+  AC: all TP ids; reduced-motion respected; 58 nodes smooth; admin context menu works.
+
+- [ ] **T-113 Logs page (PG-4)** · L · deps T-107, T-019
+  Refs: DESIGN §7.1 (LG-01…16).
+  AC: all LG ids; virtualization; auto-scroll behavior; Inspector actions wired.
+
+- [ ] **T-114 Alerts page (PG-5)** · L · deps T-103, T-019
+  Refs: DESIGN §7.2 (AL-01…19).
+  AC: all AL ids including the Active/History toggle (AL-20, UA-13); live elapsed timers; actions respect roles (the `user` role sees no action buttons enabled); spike curve monotone.
+
+- [ ] **T-115 Settings page (PG-6) and user management** · L · deps T-017, T-101, T-103, T-019
+  Refs: DESIGN §7.3 (ST-01…25), UA-5/9/10.
+  Do: nine panels, dirty-state form, Save/Cancel/Reset; users CRUD API + dialogs; subnets/devices add dialog with authorization; channels with Test; audit drawer.
+  AC: all ST ids; revision/SYNCED reflects workers; secrets write-only.
+
+- [ ] **T-116 Complete DEMO dataset and replay** · L · deps T-102…T-109
+  Refs: SCHEMA §10, R-DATA-03, OQ-21.
+  Do: implement the full seeder; deterministic replay ticker in worker (DEMO only); `DEMO_FREEZE=1`.
+  AC: seeder test asserts every "Expected computed values" item; two runs identical; all pages show consistent numbers (R-DATA-09).
+  Verify: seeder tests + cross-endpoint consistency test.
+
+- [ ] **T-117 Data-quality states end to end** · M · deps T-110…T-115
+  Refs: R-DATA-07, DESIGN §4.4, §8.8.
+  Do: freshness calculation, `meta` on aggregates, chips wired in every DM element, collector status propagation.
+  AC: stopping each collector flips the relevant chips; LIVE with no sources shows honest empty states (no zeros).
+  Verify: resilience/UI tests.
+
+- [ ] **T-118 Visual fidelity pass** · L · deps T-110…T-117
+  Refs: WORKFLOW §8, DESIGN §11, P-25. (`BLOCKED-EXTERNAL` if images missing.)
+  AC: all six pages pass pixel/structural checks; tokens re-sampled; evidence stored.
+
+- [ ] **T-119 Protocol integration suite and real-device run** · M · deps T-104…T-109
+  Refs: R-TEST-04, P-26, compose profile `test`.
+  AC: simulator suite green in CI; real-device steps executed or recorded as `BLOCKED-EXTERNAL` with exact owner commands.
+
+- [ ] **T-120 Legacy cleanup** · M · deps T-110…T-115
+  Refs: R-CODE-02/05, R-BAN-02.
+  Do: remove obsolete pages/routes (`RegisterPage`, old Dashboard/DeviceManagement) after confirming their functions exist in the new pages; remove unused dependencies (**not** `express-validator` or `pino-pretty`, which are retained core technology); verify file budget.
+  AC: no dead code; budget met; build/tests green.
+
+**GATE G1** (WORKFLOW §6) — then the checkpoint report and **STOP for owner review** (§6a).
+
+---
+
+# PHASE P2 — RELIABILITY AND OBSERVABILITY (gate G2)
+
+- [ ] **T-201 OpenTelemetry** · M · Refs: R-OBS-02, P-22, OQ-11. Do: SDK bootstrap for api/worker/collector, BullMQ manual spans, `trace_id` into logs and `EventLogs`. AC: end-to-end trace visible; disabled via env cleanly.
+- [ ] **T-202 Observability stack** · L · Refs: R-OBS-01/03…08, ARCH §11, P-23. Do: Prometheus config + rules, Grafana provisioning + dashboards JSON, Loki + Alloy, Tempo, exporters (node, mysqld, redis, cAdvisor), compose profile, `prom-client` metrics catalog on internal ports, `/metrics` isolation. AC: all ARCH §11 metrics and alerts present; dashboards load from files.
+- [ ] **T-203 Retention, rollup retention, archive** · L · Refs: SCHEMA §12, R-DATA-15, R-REL-11. Do: `maintenance` jobs: chunked deletes, cold archive NDJSON.gz (+S3-compatible adapter when env present), storage allocation calculation, off-peak scheduling. AC: data older than limits removed in chunks; archive file valid; storage card correct.
+- [ ] **T-204 SQL tuning and N+1 audit** · M · Refs: R-DB-08/09, P-24, SCHEMA §13. Do: EXPLAIN every pattern, index fixes via migrations, query-count tests, fragmentation check. AC: no `type=ALL` on large tables; before/after evidence.
+- [ ] **T-205 Load, soak, leak, resource tests** · L · Refs: P-27, R-REL-06/09/10/11, NFR-PERF/SCALE. Do: run load/soak profiles; tune pools, buffers, limits; document results. AC: targets met or documented with measured limits and tuned settings; heap plateau; no TIME_WAIT/socket exhaustion; recovery tests pass.
+- [ ] **T-206 Security audit suite** · M · Refs: R-SEC-*, R-TEST-09. Do: automated suites (role matrix, SSRF, JWT, headers, injection), dependency/secret/image scans in CI. AC: green; no fixable high/critical.
+- [ ] **T-207 Continuous deployment and rollback** · M · Refs: R-INF-09, WORKFLOW §10. Do: `deploy.yml` (build, scan, push to GHCR, deploy hook, health check, rollback job). AC: workflow validated; rollback demonstrated on compose.
+- [ ] **T-208 FIDO2 MFA (WebAuthn)** · L · Refs: OQ-10, ST-18, SCHEMA §3. Do: `@simplewebauthn/server` + browser lib (verify licenses/engines), registration/authentication ceremonies, `WebAuthnCredentials`, policy `security.mfa_enforced`. AC: ceremony tests; label shows `FIDO2 Enforced` only when enforced and enrolled.
+- [ ] **T-209 Backup automation and restore drill** · M · Refs: R-DB-12, P-29. Do: scheduled backup job + retention; restore drill into scratch DB with integrity queries; RTO measured. AC: drill evidence stored.
+- [ ] **T-210 TLS expiry and certificate monitoring** · S · Refs: R-SEC-14. Do: `noc_tls_cert_expiry_seconds` gauge + alert < 14 d; renewal procedure documented. AC: metric correct for the dev cert.
+
+**GATE G2** (WORKFLOW §6) — then the checkpoint report and **STOP for owner review** (§6a).
+
+---
+
+# PHASE P3 — SCALE ROADMAP (gate G3; evaluation outputs only unless a trigger is met)
+
+- [ ] **T-301 Multi-instance validation** · S · Refs: R-INF-06. Do: profile `scale` with 2 api replicas **and 2 worker replicas** + Nginx upstream; prove WebSocket delivery across replicas, one probe per device per bucket across workers (distributed worker scaling), and stateless behavior. AC: evidence; default deployment stays single-instance.
+- [ ] **T-302 Kubernetes readiness checklist** · S · Refs: ARCH §15. Do: ADR-19 listing readiness gaps (probes, config, secrets, volumes, UDP exposure); **no manifests**. AC: ADR written.
+- [ ] **T-303 API Gateway decision** · S · Do: ADR-20 evaluating triggers; decision recorded. AC: ADR + Decision Log line.
+- [ ] **T-304 Time-series/analytics store thresholds** · M · Do: measure rollup query p95, storage growth, flow ingest ceiling; ADR-21 (VictoriaMetrics/ClickHouse: not now / trigger plan). AC: measurements attached.
+- [ ] **T-305 gRPC decision** · S · Do: ADR-22 (no service boundary → not adopted). AC: ADR written.
+
+**GATE G3** (WORKFLOW §6) — then the checkpoint report and **STOP for owner review** (§6a).
+
+---
+
+# FINAL PHASE (gate GF)
+
+- [ ] **T-901 Final verification** · M · deps all. Do: run every gate again; `scripts/verify-chain.sh` (every DM id mapped to evidence); check R-BAN list; confirm file budget; confirm no secrets; coverage thresholds; update TODO. AC: clean report.
+- [ ] **T-902 `DOKUMEN INFORMASI` folder** · L · deps T-901 (can start earlier per file). Refs: WORKFLOW §11, R-DOC-04/05. Do: create every file in the WORKFLOW §11 table with real, executed values. AC: each file has the template sections and executed verification outputs; `17-external-blockers.md` lists all `BLOCKED-EXTERNAL`.
+- [ ] **T-903 Owner UAT dry run** · M · deps T-902. Do: perform PRD §14 steps yourself with `15-manual-verification.md`; fix any mismatch; store evidence. AC: all steps pass or are documented as blockers.
+- [ ] **T-904 README rewrite** · S · Refs: R-DOC-03, D-17. Do: accurate README (what works, how to run DEMO/LIVE, links to docs, license, security notes, status). AC: no unverified claims.
+
+**GATE GF** — final checkpoint report in Indonesian (WORKFLOW §6a) that also contains (AGENTS §7 evidence style): summary of tasks, blockers list, Decision Log highlights, how to start DEMO and LIVE.
+
+---
+
+## Defect task template (use for anything found during review)
+
+```
+- [ ] **T-fix-<n> <title>** · <size> · deps <task>
+  Refs: <evidence, rule, doc>
+  Do: <reproduce with a failing test, fix root cause>
+  AC: <test passes; related suites pass; docs updated>
+```
