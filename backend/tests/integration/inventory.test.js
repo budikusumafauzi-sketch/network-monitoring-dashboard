@@ -23,7 +23,7 @@ describe('integration: Inventory API — Devices, Subnets, Credentials, Export &
 
   beforeAll(async () => {
     resetEnvCache();
-    env = getEnv();
+    env = { ...getEnv(), RATE_LIMIT_LOGIN_MAX: 200 };
     sequelize = getSequelize(env);
     models = getModels(sequelize);
     redis = createRedisClient(env);
@@ -331,3 +331,4 @@ describe('integration: Inventory API — Devices, Subnets, Credentials, Export &
     cleanup.subnetIds = [];
   });
 });
+

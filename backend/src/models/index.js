@@ -6,6 +6,7 @@ const { defineAuthModels } = require('./auth');
 const { defineInventoryModels } = require('./inventory');
 const { defineSystemModels } = require('./system');
 const { defineTelemetryModels } = require('./telemetry');
+const { defineEventModels } = require('./events');
 
 /** @type {WeakMap<import('sequelize').Sequelize, ReturnType<typeof initModels>>} */
 const cache = new WeakMap();
@@ -23,11 +24,13 @@ function initModels(sequelize) {
   const inventory = defineInventoryModels(sequelize);
   const system = defineSystemModels(sequelize);
   const telemetry = defineTelemetryModels(sequelize);
+  const events = defineEventModels(sequelize);
 
   const { User, RefreshToken, AuditLog } = auth;
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
   const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric } = telemetry;
+  const { AlertRule, Alert, AlertEvent, OutboxEvent } = events;
 
   // Auth & audit associations
   User.hasMany(RefreshToken, { foreignKey: 'user_id', as: 'refreshTokens', onDelete: 'CASCADE' });
@@ -114,6 +117,28 @@ function initModels(sequelize) {
   DeviceInterface.hasMany(InterfaceMetric, { foreignKey: 'interface_id', as: 'metrics', onDelete: 'CASCADE' });
   InterfaceMetric.belongsTo(DeviceInterface, { foreignKey: 'interface_id', as: 'interface', onDelete: 'CASCADE' });
 
+  // Alert & event associations (M-011/M-012)
+  User.hasMany(AlertRule, { foreignKey: 'created_by', as: 'createdAlertRules', onDelete: 'SET NULL' });
+  AlertRule.belongsTo(User, { foreignKey: 'created_by', as: 'creator', onDelete: 'SET NULL' });
+
+  AlertRule.hasMany(Alert, { foreignKey: 'rule_id', as: 'alerts', onDelete: 'SET NULL' });
+  Alert.belongsTo(AlertRule, { foreignKey: 'rule_id', as: 'rule', onDelete: 'SET NULL' });
+
+  Device.hasMany(Alert, { foreignKey: 'device_id', as: 'alerts', onDelete: 'CASCADE' });
+  Alert.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'CASCADE' });
+
+  DeviceInterface.hasMany(Alert, { foreignKey: 'interface_id', as: 'alerts', onDelete: 'SET NULL' });
+  Alert.belongsTo(DeviceInterface, { foreignKey: 'interface_id', as: 'interface', onDelete: 'SET NULL' });
+
+  Alert.belongsTo(User, { foreignKey: 'assigned_to', as: 'assignee', onDelete: 'SET NULL' });
+  Alert.belongsTo(User, { foreignKey: 'acknowledged_by', as: 'acknowledger', onDelete: 'SET NULL' });
+  Alert.belongsTo(User, { foreignKey: 'resolved_by', as: 'resolver', onDelete: 'SET NULL' });
+
+  Alert.hasMany(AlertEvent, { foreignKey: 'alert_id', as: 'events', onDelete: 'CASCADE' });
+  AlertEvent.belongsTo(Alert, { foreignKey: 'alert_id', as: 'alert', onDelete: 'CASCADE' });
+  AlertEvent.belongsTo(User, { foreignKey: 'actor_user_id', as: 'actor', onDelete: 'SET NULL' });
+  AlertEvent.belongsTo(NotificationChannel, { foreignKey: 'channel_id', as: 'channel', onDelete: 'SET NULL' });
+
   const models = {
     sequelize,
     User,
@@ -128,6 +153,10 @@ function initModels(sequelize) {
     MonitoringCheck,
     DeviceMetric,
     InterfaceMetric,
+    AlertRule,
+    Alert,
+    AlertEvent,
+    OutboxEvent,
     SystemSetting,
     NotificationChannel,
     CollectorSource,
@@ -319,6 +348,99 @@ function serializeChannel(row) {
   };
 }
 
+function serializeAlertRule(row) {
+  const r = plain(row);
+  if (!r) return null;
+  return {
+    id: r.id,
+    name: r.name,
+    rule_type: r.rule_type,
+    scope: r.scope,
+    scope_id: r.scope_id ?? null,
+    severity: r.severity,
+    priority: r.priority,
+    params: r.params || {},
+    is_enabled: Boolean(r.is_enabled),
+    impact_note: r.impact_note ?? null,
+    created_by: r.created_by ?? null,
+    created_at: r.created_at ? new Date(r.created_at).toISOString() : null,
+    updated_at: r.updated_at ? new Date(r.updated_at).toISOString() : null,
+  };
+}
+
+function serializeAlert(row) {
+  const a = plain(row);
+  if (!a) return null;
+  const out = {
+    id: a.id,
+    code: formatAlertCode(a.id),
+    rule_id: a.rule_id ?? null,
+    device_id: a.device_id,
+    device_code: formatDeviceCode(a.device_id),
+    interface_id: a.interface_id ?? null,
+    severity: a.severity,
+    priority: a.priority,
+    title: a.title,
+    message: a.message,
+    status: a.status,
+    escalated: Boolean(a.escalated),
+    escalation_level: Number(a.escalation_level || 0),
+    assigned_to: a.assigned_to ?? null,
+    acknowledged_by: a.acknowledged_by ?? null,
+    acknowledged_at: a.acknowledged_at ? new Date(a.acknowledged_at).toISOString() : null,
+    resolved_by: a.resolved_by ?? null,
+    resolved_at: a.resolved_at ? new Date(a.resolved_at).toISOString() : null,
+    triggered_at: a.triggered_at ? new Date(a.triggered_at).toISOString() : null,
+    last_seen_at: a.last_seen_at ? new Date(a.last_seen_at).toISOString() : null,
+    occurrence_count: Number(a.occurrence_count || 1),
+    dedup_key: a.dedup_key,
+    probes: a.probes ?? null,
+    topology_parent: a.topology_parent ?? null,
+    service_scope: a.service_scope ?? null,
+    sla_due_at: a.sla_due_at ? new Date(a.sla_due_at).toISOString() : null,
+    escalated_at: a.escalated_at ? new Date(a.escalated_at).toISOString() : null,
+    created_at: a.created_at ? new Date(a.created_at).toISOString() : null,
+    updated_at: a.updated_at ? new Date(a.updated_at).toISOString() : null,
+  };
+  if (a.device) {
+    out.device = {
+      id: a.device.id,
+      code: formatDeviceCode(a.device.id),
+      name: a.device.name,
+      ip_address: a.device.ip_address,
+      device_type: a.device.device_type,
+      vendor: a.device.vendor ?? null,
+      model: a.device.model ?? null,
+      location: a.device.location ?? null,
+      impact_note: a.device.impact_note ?? null,
+    };
+  }
+  if (a.rule) {
+    out.rule = { id: a.rule.id, name: a.rule.name, rule_type: a.rule.rule_type, impact_note: a.rule.impact_note ?? null };
+  }
+  if (a.assignee) {
+    out.assignee = { id: a.assignee.id, username: a.assignee.username, display_name: a.assignee.display_name };
+  }
+  return out;
+}
+
+function serializeAlertEvent(row) {
+  const e = plain(row);
+  if (!e) return null;
+  return {
+    id: Number(e.id),
+    alert_id: e.alert_id,
+    event_type: e.event_type,
+    actor_user_id: e.actor_user_id ?? null,
+    actor: e.actor ? { id: e.actor.id, username: e.actor.username, display_name: e.actor.display_name } : null,
+    channel_id: e.channel_id ?? null,
+    channel: e.channel ? { id: e.channel.id, name: e.channel.name, type: e.channel.type, display_target: e.channel.display_target } : null,
+    detail: e.detail ?? null,
+    delivery_key: e.delivery_key ?? null,
+    created_at: e.created_at ? new Date(e.created_at).toISOString() : null,
+  };
+}
+
 function serializeAuditLog(row) {
   const a = plain(row);
   if (!a) return null;
@@ -351,5 +473,8 @@ module.exports = {
   serializeSubnet,
   serializeCredentialProfile,
   serializeChannel,
+  serializeAlertRule,
+  serializeAlert,
+  serializeAlertEvent,
   serializeAuditLog,
 };

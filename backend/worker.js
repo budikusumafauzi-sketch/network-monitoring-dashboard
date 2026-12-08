@@ -22,6 +22,9 @@ const {
   readIcmpSettings,
   getIcmpStats,
 } = require('./src/collectors/icmp');
+const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
+const { dispatchAlertNotification } = require('./src/services/notifier');
+const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
 
 async function startWorker() {
@@ -105,8 +108,36 @@ async function startWorker() {
   }, 5000);
   hbTimer.unref();
 
-  // Transactional outbox dispatcher (ADR-15; idles harmlessly until P1 M-012 adds OutboxEvents)
-  const outbox = createOutboxDispatcher({ sequelize, log, pollMs: 1000 });
+  // Transactional outbox dispatcher (ADR-15): fans out notifications in LIVE mode only
+  const notifyQueue = queues.get('notify');
+  const enqueueAlertNotifications = async (eventRow) => {
+    if (env.DATA_MODE !== 'live') return;
+    const p = eventRow.payload || {};
+    if (!p.alert_id) return;
+    const kind = eventRow.event_type.replace('alert.', '');
+    const channels = await models.NotificationChannel.findAll({ where: { is_enabled: true } });
+    for (const ch of channels) {
+      const sevs = Array.isArray(ch.severities) ? ch.severities : [];
+      if (kind === 'escalated' && !ch.is_escalation_target && !sevs.includes(p.severity)) continue;
+      if (kind !== 'escalated' && p.severity && !sevs.includes(p.severity)) continue;
+      const dKey = jobIds.notify(p.alert_id, ch.id, kind, eventRow.id);
+      await notifyQueue.add(
+        'deliver',
+        { alertId: p.alert_id, channelId: ch.id, kind, deliveryKey: dKey },
+        { jobId: dKey }
+      );
+    }
+  };
+  const outbox = createOutboxDispatcher({
+    sequelize,
+    log,
+    pollMs: 1000,
+    handlers: {
+      'alert.created': enqueueAlertNotifications,
+      'alert.escalated': enqueueAlertNotifications,
+      'alert.resolved': enqueueAlertNotifications,
+    },
+  });
   outbox.start();
 
   // Real collectors & pollers stay disabled in DEMO mode (R-DATA-04); started automatically in LIVE (fixes D-03).
@@ -166,6 +197,7 @@ async function startWorker() {
           probe,
           sensitivity: icmpCfg.sensitivity,
           collectorId: instanceId,
+          onTransition: (tr) => handleDeviceStatusTransition({ models, redis: stateRedis, env }, tr),
         });
         await recordCollectorHeartbeat({
           models,
@@ -180,6 +212,42 @@ async function startWorker() {
       { env, connection: bullConn, log }
     );
     workers.push(icmpWorker);
+
+    const notifyWorker = createWorker(
+      'notify',
+      async (job) => {
+        const alert = await models.Alert.findByPk(job.data.alertId, {
+          include: [{ model: models.Device, as: 'device', attributes: ['name'] }],
+        });
+        if (!alert) return { skipped: true };
+        const plain = alert.get({ plain: true });
+        return dispatchAlertNotification({
+          models,
+          env,
+          alert: { ...plain, device_name: plain.device?.name || 'noc' },
+          channelId: job.data.channelId,
+          kind: job.data.kind,
+          deliveryKey: job.data.deliveryKey,
+        });
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(notifyWorker);
+
+    const alertEvalQueue = queues.get('alert-eval');
+    const alertEvalWorker = createWorker(
+      'alert-eval',
+      async (job) => {
+        if (job.name === 'sla-sweep') {
+          return sweepSlaEscalations({ models, redis: stateRedis, env });
+        }
+        return { skipped: true };
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(alertEvalWorker);
+    await upsertScheduler(alertEvalQueue, env.DATA_MODE, 'sla-sweep', { every: 60000 }, { name: 'sla-sweep', data: {} });
+
     await syncSchedulers();
     await recordCollectorHeartbeat({
       models,

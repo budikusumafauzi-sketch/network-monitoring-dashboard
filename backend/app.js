@@ -18,6 +18,7 @@ const { createSystemRouter } = require('./src/routes/system');
 const { createSettingsRouter } = require('./src/routes/settings');
 const { createInventoryRouters } = require('./src/routes/inventory');
 const { createMonitoringRouter } = require('./src/routes/monitoring');
+const { createAlertsRouters } = require('./src/routes/alerts');
 
 /**
  * Construct the hardened Express application with injected runtime dependencies.
@@ -108,6 +109,19 @@ function createApp(deps) {
       limiters,
     })
   );
+
+  // Alerts, AlertRules (Thresholds drawer), and NotificationChannels APIs (T-103)
+  const { alertsRouter, rulesRouter, channelsRouter } = createAlertsRouters({
+    models,
+    env,
+    redis,
+    authenticate: authMw,
+    limiters,
+    notifierOpts: deps.notifierOpts,
+  });
+  app.use('/api/v1/alerts', alertsRouter);
+  app.use('/api/v1/alert-rules', rulesRouter);
+  app.use('/api/v1/channels', channelsRouter);
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {

@@ -31,7 +31,7 @@ describe('integration: ICMP collector, status engine, lock race & poll-now (T-10
 
   beforeAll(async () => {
     resetEnvCache();
-    env = getEnv();
+    env = { ...getEnv(), RATE_LIMIT_LOGIN_MAX: 200 };
     sequelize = getSequelize(env);
     models = getModels(sequelize);
     redis = createRedisClient(env);
