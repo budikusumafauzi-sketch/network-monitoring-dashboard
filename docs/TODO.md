@@ -12,19 +12,21 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 22 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1 | 22 (+1 fix) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0` (§2) |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `G0` · Last session: 2026-12-08 · Last commit: `T-022` · Mode under test: DEMO
+Current task: `Checkpoint G0 (paused for owner review; next T-101)` · Last session: 2026-12-08 · Last commit: `G0` · Mode under test: DEMO
+
+<sub>*All 22 P0 tasks + `T-fix-1` are `[x]` DONE locally; 3 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions push, `BLK-03` Chrome DevTools remote-debugging screenshot) are logged in §5.</sub>
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
 | Gate | Run date | Result | Evidence (paths, command outputs) | Fix tasks created |
 |---|---|---|---|---|
-| G0 | | | | |
+| G0 | 2026-12-08 | PASS w/ blockers | `FORBIDDEN_TRACKED=0`, `FE_STORAGE=0`; BE `lint=0`, `test:unit` 26/26, `test:integration` 42/42 (incl. `database.test.js` 4/4 `demo`+`live` `up->undo:all->up`, `models.test.js` R-DB-01 schema check); FE `tsc=0`, `lint=0`, `test` 5/5, `build=0` (2.88s, ~151 KB gzip); `db:seed:demo` idempotent ×2 (`4u/4g/5s/9d/4c`), `LIVE_DEMO_REFUSE=1`, `LIVE_INIT=0`; `backup.sh`/`restore.sh` drill 13/13 tables `ROWCOUNT_MISMATCH=0`, non-empty `exit 2`, `--force` pre-backup OK; Compose `demo` 5/5 `healthy` + `migrate Exited (0)` after cold MySQL restart; `https://localhost/health/ready` 200 `NOMINAL`; `http->https` 301; `UNAUTH_DEVICES=401`, `PUB_REGISTER=403 REGISTRATION_DISABLED`, `LOGIN=200` (`HttpOnly; Secure; SameSite=Strict`), `DEVICES=9`, `WSS+RTT_ACK=true`, `BURST_65 c200=41 c429=24`, SPA root+asset `200`, worker ICMP `0% loss`; `GPL=0`, `AUDIT_GATE=0`, `SECRET_SCAN=0`, `TRIVY_BE=0`, `TRIVY_WEB=0`; budget `be_src=31/75 fe_src=19/70 mig=5/16`. External blockers: `BLK-01..03`. Tag: `checkpoint/G0`. | `T-fix-1` |
 | G1 | | | | |
 | G2 | | | | |
 | G3 | | | | |
@@ -79,6 +81,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-021 | Pin `"overrides": { "ws": "^8.23.1" }` in `backend/package.json` and `frontend/package.json` | Eliminates nested `ws@8.21.3` inside `engine.io-client` (`GHSA-37g9-w4hg-h9qr`, high) without downgrading `socket.io-client@4.8.4` | R-SEC-22, R-GOV-05 | applied |
 | 2026-12-08 | T-021 | Document 2 `R-GOV-05` retained-major `npm audit --omit=dev` exceptions in CI gate: backend `bcrypt@5.1.1 -> @mapbox/node-pre-gyp@1.0.11 -> tar@6.2.1` (only fix is breaking `bcrypt@6.0.0`; `tar@8.1.5` tested and fails with `TypeError: extract needs input or file`; `tar` stripped from Docker runtime image) and frontend `react-router-dom@6.30.6` (only fix is breaking v7.18.7; SSR advisory inapplicable to client-only SPA) | Satisfies `R-SEC-22` (block fixable high/critical) without violating `R-GOV-05` (retain `bcrypt@5`, `react-router-dom@6`); CI fails closed on any other high/critical advisory | R-SEC-22, R-GOV-05, R-GOV-02 | applied |
 | 2026-12-08 | T-021 | Confirm OQ-20 test framework: `Vitest 2.1.9` confirmed for both backend (CommonJS via `globals: true`, `fileParallelism: false` for shared MySQL integration suite) and frontend (`jsdom@25.0.1` + Testing Library); no switch to Jest needed | Real MySQL 8 + Redis integration tests run cleanly (68/68 backend, 5/5 frontend) without needing `require()` mocking | OQ-20, R-TEST-01, R-TEST-11 | confirmed |
+| 2026-12-08 | T-fix-1 | Scope `mysql2@3.26.1` `dialectOptions.allowPublicKeyRetrieval = true` strictly to private/local `DB_HOST` (`127.0.0.1`, `localhost`, `::1`, `mysql`) when `DB_SSL=false` | `mysql2@3.26.1` blocks non-TLS RSA key retrieval on cold MySQL 8 boot (`caching_sha2_password`); scoping keeps remote hosts protected (requiring `DB_SSL=true`) while restoring cold Compose boot | R-SEC-14, R-GOV-02 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 
@@ -113,6 +116,7 @@ The agent never asks about these. Each row names the exact owner action; the sam
 |---|---|---|---|---|---|---|
 | BLK-01 | T-020 | BLOCKED-EXTERNAL | Production domain name & CA-signed TLS certificate (`server.crt`/`server.key`) | Provide CA/Let's Encrypt cert & key in `infra/nginx/certs/` (or mount path in `.env.production`) before exposing externally | Dev self-signed SAN cert serves `https://localhost` cleanly | open |
 | BLK-02 | T-021 | BLOCKED-EXTERNAL | Remote GitHub Actions run (`origin/master` does not yet contain local rebuild commits) | Push `master` and tags (`git push origin master --tags`) after reviewing checkpoints, then open GitHub Actions → `CI` workflow | All CI steps passed locally (`TRIVY_BE=0`, `TRIVY_WEB=0`, `SECRET_SCAN=0`, 68 BE + 5 FE tests green) | open |
+| BLK-03 | T-019 / G0 | BLOCKED-EXTERNAL | Live Chrome DevTools screenshot of `https://localhost/` (`ENOENT: DevToolsActivePort` — Chrome remote debugging not enabled) | Open Google Chrome, enable remote debugging at `chrome://inspect/#remote-debugging` (or open `https://localhost/` directly and accept self-signed dev cert to visually inspect Login + AppShell) | `AppShell.test.tsx` 5/5 green; live HTTPS SPA HTML (`NOC — Global Operations Console`), hashed JS asset (`200`), auth, `/api/v1/devices` (9 rows), and WSS RTT ack all verified | open |
 
 Likely entries to watch for: DESIGN MASTER images absent (T-118) · Linux host/real device for ICMP/SNMP/syslog/flow/LLDP tests (T-119) · SMTP, Slack, PagerDuty credentials (T-103) · S3 bucket (T-203) · TLS certificate/domain (T-020, T-210) · GitHub Actions/remote host access (T-021, T-207).
 
@@ -148,4 +152,4 @@ Ideas that appeared during analysis and are intentionally excluded until the own
 
 `date | session start task | session end task | tasks done | notes`
 
-| 2026-12-08 | T-001 | in progress | T-001 | Started autonomous P0 run on Windows (Node v24.19.0, Docker Desktop launched); `docs/DESIGN MASTER/` not yet present (will affect P1/T-118 if still absent) |
+| 2026-12-08 | T-001 | G0 | T-001…T-022 + T-fix-1 (23) | Completed Phase P0 Foundation end-to-end on Windows (Node v24.19.0, Docker 29.7.2, MySQL 8.0.46, Redis 7). All 6 `docs/DESIGN MASTER/*.png` reference images are now present (exact `DESIGN §1` filenames, untouched). Both images Trivy `0 HIGH/CRITICAL`. Tagged `checkpoint/G0`; stopped for owner review per R-GOV-14. |
