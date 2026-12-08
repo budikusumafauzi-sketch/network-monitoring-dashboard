@@ -242,7 +242,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: DESIGN §6.1 (DV-01…22), UA-6.
   AC: all DV ids; export works; DOWN row styling; one data fetch per page change.
 
-- [ ] **T-112 Topology page (PG-3)** · L · deps T-109, T-019
+- [x] **T-112 Topology page (PG-3)** · L · deps T-109, T-019 — *Evidence (2026-12-08): built `frontend/src/pages/topology/{index,NetflowDrawer}.tsx`, wired lazy route in `App.tsx`, appended `.tp-*` full-bleed dark HUD canvas CSS to `global.css` (`TP-01…TP-16`, floating 268 px Topology Matrix, 3 layer toggles w/ `prefers-reduced-motion` guard disabling SVG `<animateMotion>`, zoom/pan, 4 collapsible group frames rendering 58 nodes smoothly, glowing 100G/10G/dashed redundant/red down links, bottom status strip w/ `DataStateChip` for empty discovery, `UA-7` 560 px Raw NetFlow/IPFIX/sFlow drawer, Admin-only `UA-8` right-click context menu + manual link modal). Verified: FE `tsc=0`, `eslint=0`, `vitest` 9/9 (`pages.test.tsx` asserts all 16 `TP-01..16` IDs, 58-node expansion, `prefers-reduced-motion` 0 particles, `UA-7` drawer fetch, Admin vs read-only `UA-8` menu), `vite build` clean (`2.04s`).*
   Refs: DESIGN §6.2 (TP-01…16), P-19, UA-7/8.
   AC: all TP ids; reduced-motion respected; 58 nodes smooth; admin context menu works.
 

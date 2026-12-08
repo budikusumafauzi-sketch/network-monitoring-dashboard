@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DevicesPage from './devices';
+import TopologyPage from './topology';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -29,6 +30,8 @@ vi.mock('../app/AuthContext', () => ({
     meta: { data_mode: 'demo', server_time: '2026-12-08T14:28:45Z' },
   }),
 }));
+
+afterEach(() => cleanup());
 
 describe('PG-2 DevicesPage (T-111)', () => {
   beforeEach(() => {
@@ -105,5 +108,127 @@ describe('PG-2 DevicesPage (T-111)', () => {
       const afterCalls = mockGet.mock.calls.filter((c) => c[0] === '/api/v1/devices').length;
       expect(afterCalls).toBe(beforeCalls + 1);
     });
+  });
+});
+
+function buildTopo58() {
+  const groups = [
+    { id: 1, name: 'core', kind: 'layer', label: 'CORE LAYER', sort_order: 1, meta: { ha_sync: 'ACTIVE-ACTIVE', mtu: '9216 (Jumbo)' }, node_count: 8, down_count: 0, warning_count: 0, badge: null, throughput_bps: 42e9 },
+    { id: 2, name: 'distribution', kind: 'layer', label: 'DISTRIBUTION LAYER', sort_order: 2, meta: null, node_count: 24, down_count: 0, warning_count: 0, badge: null, throughput_bps: 18.4e9 },
+    { id: 3, name: 'access', kind: 'cluster', label: 'CAMPUS ACCESS / WIRELESS', sort_order: 3, meta: null, node_count: 8, down_count: 1, warning_count: 0, badge: '1 AP Down', throughput_bps: 2.1e9 },
+    { id: 4, name: 'servers', kind: 'cluster', label: 'SERVER FARM / SAN', sort_order: 4, meta: null, node_count: 18, down_count: 1, warning_count: 0, badge: 'I/O Isolated', throughput_bps: 12.6e9 },
+  ];
+  const nodes = Array.from({ length: 58 }, (_, i) => {
+    const id = i + 1;
+    const group_id = i < 8 ? 1 : i < 32 ? 2 : i < 40 ? 3 : 4;
+    const isDown = id === 33 || id === 41;
+    return {
+      id,
+      code: `DEV-${String(id).padStart(3, '0')}`,
+      name: id === 1 ? 'Core-Router-01' : `Node-${id}`,
+      label: id === 1 ? 'Core-Router-01' : `Node-${id}`,
+      sublabel: null,
+      ip_address: `10.0.${group_id}.${id}`,
+      device_type: group_id === 1 ? 'router' : group_id === 2 ? 'switch' : group_id === 3 ? 'access_point' : 'server',
+      device_subtype: null,
+      group_id,
+      subnet_id: group_id,
+      is_key_device: id <= 2,
+      status: isDown ? 'down' : 'up',
+      rtt_ms: isDown ? null : 1.4,
+      error_code: isDown ? 'ERR_TIMEOUT' : null,
+      clients_count: group_id === 3 && !isDown ? 24 : null,
+      position: null,
+    };
+  });
+  const links = [
+    { id: 1, link_key: 'k1', a_device_id: 1, b_device_id: 2, link_class: 'backbone_100g', speed_bps: 100e9, throughput_bps: 1.5e9, utilization_pct: 1.5, rtt_ms: 0.4, is_redundant: false, vlan: '10', status: 'up', source: 'lldp' },
+    { id: 2, link_key: 'k2', a_device_id: 1, b_device_id: 9, link_class: 'distribution_10g', speed_bps: 10e9, throughput_bps: 650e6, utilization_pct: 6.5, rtt_ms: 1.1, is_redundant: false, vlan: '20', status: 'up', source: 'lldp' },
+    { id: 3, link_key: 'k3', a_device_id: 9, b_device_id: 33, link_class: 'access', speed_bps: 1e9, throughput_bps: 0, utilization_pct: 0, rtt_ms: null, is_redundant: false, vlan: '30', status: 'down', source: 'cdp' },
+  ];
+  return {
+    meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+    groups,
+    subnets: [{ id: 1, cidr: '10.0.1.0/24', label: 'Core', is_enabled: true }],
+    nodes,
+    links,
+    matrix: { routing: 'OSPF / BGP', counts: { total: 58, up: 56, warning: 0, down: 2, unknown: 0 } },
+    bar: { nodes_total: 58, active_links: 72, total_links: 74, packet_loss_pct: 0.001, faults: 2, isolated_faults: 2, last_discovery_at: '2026-12-08T14:28:03Z', last_discovery_age_sec: 42, discovery_protocol: 'CDP/LLDP' },
+  };
+}
+
+describe('PG-3 TopologyPage (T-112)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentRole = 'admin';
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/topology') return { data: buildTopo58() };
+      if (url === '/api/v1/topology/flows') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            window_hours: 24,
+            collectors: [],
+            top_talkers: [{ src_ip: '10.0.1.1', dst_ip: '10.0.4.42', protocol: 6, total_bytes: 1048576, total_packets: 820, flow_count: 4 }],
+            items: [{ id: 1, exporter_ip: '10.0.1.1', exporter_name: 'Core-Router-01', flow_type: 'netflow_v9', src_ip: '10.0.1.1', dst_ip: '10.0.4.42', src_port: 443, dst_port: 51020, protocol: 6, bytes: 262144, packets: 210, received_at: '2026-12-08T14:28:40Z' }],
+          },
+        };
+      }
+      return { data: {} };
+    });
+  });
+
+  it('renders all 16 TP-01..TP-16 IDs, expands 58-node groups, opens NetFlow drawer & admin context menu', async () => {
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false }) as unknown as typeof window.matchMedia;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <TopologyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Topology Matrix')).toBeInTheDocument());
+    for (let i = 1; i <= 16; i += 1) {
+      const id = `TP-${String(i).padStart(2, '0')}`;
+      expect(container.querySelector(`[data-dm="${id}"]`), `missing ${id}`).not.toBeNull();
+    }
+    expect(container.querySelectorAll('animateMotion').length).toBeGreaterThan(0);
+
+    // Expand all collapsed groups to confirm 58 nodes render cleanly
+    const plusFive = screen.getAllByText('+5 nodes');
+    plusFive.forEach((el) => fireEvent.click(el));
+    fireEvent.click(screen.getByText('+21 nodes'));
+    fireEvent.click(screen.getByText('+15 nodes'));
+    expect(container.querySelectorAll('[data-dm="TP-05"]').length).toBe(58);
+
+    // Admin right-click context menu (UA-8)
+    const canvas = container.querySelector('.tp-canvas')!;
+    fireEvent.contextMenu(canvas, { clientX: 200, clientY: 200 });
+    expect(screen.getByRole('menuitem', { name: /Add Manual Link/i })).toBeInTheDocument();
+
+    // NetFlow drawer (TP-15 / UA-7)
+    fireEvent.click(screen.getByRole('button', { name: /Open Raw Netflow Diagnostics/i }));
+    await waitFor(() => expect(screen.getByText(/TOP TALKERS/i)).toBeInTheDocument());
+  });
+
+  it('respects prefers-reduced-motion and hides admin context menu for read-only user', async () => {
+    currentRole = 'user';
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <TopologyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Topology Matrix')).toBeInTheDocument());
+    expect(container.querySelectorAll('animateMotion').length).toBe(0);
+
+    fireEvent.contextMenu(container.querySelector('.tp-canvas')!, { clientX: 200, clientY: 200 });
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 });
