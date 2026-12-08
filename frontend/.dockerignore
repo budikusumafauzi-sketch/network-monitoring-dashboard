@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+.env
+.env.*
+*.log
+.eslintrc.cjs
+.prettierrc.json
+vitest.config.js
+src/**/*.test.*

@@ -1,0 +1,13 @@
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+.env
+.env.*
+docs
+DOKUMEN INFORMASI
+backups
+archive
+*.log
+infra/nginx/certs

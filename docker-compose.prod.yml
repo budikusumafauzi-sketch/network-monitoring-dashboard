@@ -1,0 +1,55 @@
+# Production & Staging Compose overlay (R-INF-01, R-INF-03, R-INF-10, ARCH §10).
+# Usage:
+#   staging:    docker compose --env-file .env.staging -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d
+#   production: docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d
+# Database, Redis, and API ports are NOT published outside internal networks.
+
+services:
+  mysql:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2048M
+
+  redis:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  api:
+    restart: always
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
+      COOKIE_SECURE: 'true'
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 768M
+
+  worker:
+    restart: always
+    environment:
+      NODE_ENV: production
+      APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    deploy:
+      resources:
+        limits:
+          cpus: '1.5'
+          memory: 768M
+
+  web:
+    restart: always
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 256M

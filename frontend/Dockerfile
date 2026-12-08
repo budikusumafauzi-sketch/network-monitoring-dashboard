@@ -1,20 +1,18 @@
-# Use Nginx as a reverse proxy for the React app
-FROM node:18-alpine as build
+# Multi-stage React/Vite SPA built on Node 22 LTS and served by unprivileged Nginx (non-root UID 101)
+# Rules: R-INF-02, R-INF-05, R-SEC-13, R-SEC-14, R-SEC-23, ADR-07
 
+FROM node:22-alpine AS build
 WORKDIR /app
-
-COPY package*.json ./
-
-RUN npm install
-
-COPY . .
-
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
 RUN npm run build
 
-FROM nginx:stable-alpine
+FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+COPY infra/nginx/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build --chown=101:101 /app/dist /usr/share/nginx/html
 
-COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 8080 8443
 
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=5 \
+  CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1

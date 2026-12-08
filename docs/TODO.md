@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 19 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 20 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-020` · Last session: 2026-12-08 · Last commit: `T-019` · Mode under test: DEMO
+Current task: `T-021` · Last session: 2026-12-08 · Last commit: `T-020` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -73,6 +73,8 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-003 | Pin `vitest@2.1.9` (`globals: true` in `backend/vitest.config.mjs` for CJS `require()` tests), `eslint@8.57.1` (retained major), `prettier@3.10.2`, `supertest@7.3.2`, `jsdom@25.0.1` | Latest `vitest@5.1.2` requires `vite >=6.4`, incompatible with retained `vite@5` (R-GOV-05); all MIT licensed | R-GOV-05, R-GOV-07, R-TEST-01, OQ-20 | applied |
 | 2026-12-08 | T-009 | Bind local dev Redis test container `noc-dev-redis` to `127.0.0.1:6380` in git-ignored `.env` (port `6379` held by unrelated `sentinel-redis`); Compose internal Redis port remains `6379` | Avoids modifying unrelated host containers while preserving fixed Compose ports | R-INF-12, R-GOV-02 | applied |
 | 2026-12-08 | T-009 | Use explicit `modeKey(mode, ...)` prefix helper instead of ioredis global `keyPrefix` | Keeps one connection config compatible with BullMQ (which forbids `keyPrefix`) and `rate-limit-redis` | R-DATA-02, R-REL-04, ARCH §6.1 | applied |
+| 2026-12-08 | T-020 | Set Redis `--maxmemory-policy noeviction` (with bounded TTLs on all cache keys) instead of `allkeys-lru` on the shared instance | BullMQ explicitly requires `noeviction` so active jobs/locks are never evicted under memory pressure; cache keys carry short TTLs (3–30 s) | R-REL-04, R-GOV-02 | applied |
+| 2026-12-08 | T-020 | Use `nginxinc/nginx-unprivileged:1.27-alpine` (UID 101, ports 8080/8443 mapped to host 80/443) for `web` | Enables non-root execution with `cap_drop: [ALL]` and `read_only: true` rootfs | R-SEC-23, R-INF-05 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 
@@ -87,8 +89,8 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-07 | `protect` logs Authorization header; null-user crash | T-011 | fixed (T-005, T-011) |
 | D-08 | wildcard CORS, no Helmet/rate limit/body limit | T-012 | fixed (T-012) |
 | D-09 | Pino always pretty (not JSON) | T-005 | fixed (T-005) |
-| D-10 | Dockerfiles: Node 18, root, no healthcheck/.dockerignore | T-020 | open |
-| D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | open |
+| D-10 | Dockerfiles: Node 18, root, no healthcheck/.dockerignore | T-020 | fixed (T-020) |
+| D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | fixed (T-020) |
 | D-12 | no migrations/pool; root DB user, empty password | T-006 | fixed (T-006) |
 | D-13 | in-memory `Map` for status | T-102 | open |
 | D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | partial (T-007 changed FK to `created_by SET NULL`; org-wide scoping in T-101) |
@@ -105,7 +107,7 @@ The agent never asks about these. Each row names the exact owner action; the sam
 
 | ID | Task | Type | Missing item / finding | Owner action when convenient | Honest UI state meanwhile | Status |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| BLK-01 | T-020 | BLOCKED-EXTERNAL | Production domain name & CA-signed TLS certificate (`server.crt`/`server.key`) | Provide CA/Let's Encrypt cert & key in `infra/nginx/certs/` (or mount path in `.env.production`) before exposing externally | Dev self-signed SAN cert serves `https://localhost` cleanly | open |
 
 Likely entries to watch for: DESIGN MASTER images absent (T-118) · Linux host/real device for ICMP/SNMP/syslog/flow/LLDP tests (T-119) · SMTP, Slack, PagerDuty credentials (T-103) · S3 bucket (T-203) · TLS certificate/domain (T-020, T-210) · GitHub Actions/remote host access (T-021, T-207).
 

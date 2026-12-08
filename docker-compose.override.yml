@@ -1,0 +1,20 @@
+# Development Compose override (loaded automatically by `docker compose`).
+# Publishes MySQL and API strictly on loopback 127.0.0.1 for local tooling/tests.
+# NEVER loaded in staging/production (use `-f docker-compose.yml -f docker-compose.prod.yml`).
+
+services:
+  mysql:
+    ports:
+      - '127.0.0.1:${DEV_MYSQL_PORT:-3306}:3306'
+
+  redis:
+    ports:
+      - '127.0.0.1:${DEV_REDIS_PORT:-6380}:6379'
+
+  api:
+    ports:
+      - '127.0.0.1:5000:5000'
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      COOKIE_SECURE: 'true'

@@ -1,0 +1,11 @@
+node_modules
+coverage
+dist
+tests
+.env
+.env.*
+*.log
+.eslintrc.cjs
+.prettierrc.json
+vitest.config.mjs
+sql
