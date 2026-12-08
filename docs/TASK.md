@@ -44,7 +44,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: no `console.log` in `src`; test proves redaction; fields `time, level, msg, req_id, mode, service` present.
   Verify: run a request; grep logs for a test token → none.
 
-- [ ] **T-006 Database layer** · M · deps T-004
+- [x] **T-006 Database layer** · M · deps T-004 — *Evidence (2026-12-08): `.sequelizerc`, `backend/src/config/database.js` (single lazy Sequelize instance, mode DB `noc_demo`/`noc_live`, pool config, UTC `+00:00` + `max_execution_time`, TLS `DB_SSL`, `pingDb`, `getPoolStats`, `withTxRetry`), `infra/mysql/init/01-init-users.sh` (non-root `noc_app` + `noc_migrator`), `migrations/0001-baseline.js` (M-001). Verified on MySQL 8.0.46: `up -> undo:all -> up` passed on both `demo` and `live`, `@@session.time_zone = +00:00`, `SHOW GRANTS` = `SELECT, INSERT, UPDATE, DELETE` only.*
   Refs: D-12, R-DB-01…05/11, ADR-02.
   Do: `.sequelizerc`; `config/database.js` (mode → DB name, pool `max/min/acquire/idle/evict`, `timezone '+00:00'`, utf8mb4, `dialectOptions` timeouts, single instance); app DB user (non-root) created by compose/init; migration **M-001**; remove `sql/init.sql` reliance and any `sync()`; DB ping helper.
   AC: migrations run on a clean MySQL 8 for both DB names; app connects as non-root; pool config visible; no raw `root`.

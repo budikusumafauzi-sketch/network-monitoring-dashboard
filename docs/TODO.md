@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 6 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 7 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-006` · Last session: 2026-12-08 · Last commit: `T-009` · Mode under test: DEMO
+Current task: `T-007` · Last session: 2026-12-08 · Last commit: `T-006` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -89,7 +89,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-09 | Pino always pretty (not JSON) | T-005 | fixed (T-005) |
 | D-10 | Dockerfiles: Node 18, root, no healthcheck/.dockerignore | T-020 | open |
 | D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | open |
-| D-12 | no migrations/pool; root DB user, empty password | T-006 | open |
+| D-12 | no migrations/pool; root DB user, empty password | T-006 | fixed (T-006) |
 | D-13 | in-memory `Map` for status | T-102 | open |
 | D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | open |
 | D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | open |
