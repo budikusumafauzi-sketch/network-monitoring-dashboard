@@ -74,7 +74,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: register with `role:"admin"` ignored and the new account gets role `user`; 5 failed logins lock 15 min; reused refresh revokes family; `alg:none` rejected; generic login error.
   Verify: Supertest suite (R-TEST-09 auth subset).
 
-- [ ] **T-011 Authorization and middleware fixes** · M · deps T-010
+- [x] **T-011 Authorization and middleware fixes** · M · deps T-010 — *Evidence (2026-12-08): added `src/config/permissions.js` (single ARCH §7 matrix for 4 roles + Socket.IO room policy), `src/middleware/auth.js` (`authenticate`, `authorize`, `verifyAndLoadUser`, Redis 30 s permission cache w/ invalidation, null-safe, no token logging, query-string tokens rejected), hardened `backend/app.js` factory closing all open routes (`GET /api/v1/devices` authenticated); removed legacy `authMiddleware.js`, `deviceRoutes.js`, `alertRoutes.js`, `monitoringRoutes.js`, `deviceController.js`, `alertController.js`. `rbac.test.js` 4/4 passed (25 routes × 4 roles + unauth + dynamic DB role promotion + deleted-user 401); lint clean.*
   Refs: D-05, D-07, R-SEC-02/03, ARCH §7 matrix.
   Do: `config/permissions.js`; `authenticate` (verify token, load user from cache/DB, null-safe, session-revoked check); `authorize(permission)`; remove token logging; close every unauthenticated route except allowed list.
   AC: every route has a permission test (allowed/denied per role); unauthenticated `GET /api/v1/devices` → 401.

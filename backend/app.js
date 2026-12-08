@@ -1,37 +1,87 @@
-const express = require("express");
-const cors = require("cors");
-const dotenv = require("dotenv");
-const { errorHandler } = require("./src/middleware/errorHandler");
-const authRoutes = require("./src/routes/authRoutes");
-const deviceRoutes = require("./src/routes/deviceRoutes");
-const alertRoutes = require("./src/routes/alertRoutes");
-const monitoringRoutes = require("./src/routes/monitoringRoutes");
-const { logger, createHttpLogger } = require("./src/utils/logger");
+'use strict';
+// @ts-check
 
-dotenv.config();
+const express = require('express');
+const cookieParser = require('cookie-parser');
+const { createHttpLogger, createLogger } = require('./src/utils/logger');
+const {
+  buildHelmet,
+  buildCors,
+  requestTimeout,
+  checkJsonDepth,
+  createRateLimiters,
+} = require('./src/middleware/security');
+const { authenticate, authorize } = require('./src/middleware/auth');
+const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
+const { createAuthRouter } = require('./src/routes/auth');
+const { serializeDevice } = require('./src/models');
 
-const app = express();
+/**
+ * Construct the hardened Express application with injected runtime dependencies.
+ * Every route except `/api/auth/login`, `/api/auth/register` (gated), `/api/auth/refresh`,
+ * `/api/auth/logout`, `/health/*`, and `/api/meta` requires authentication (R-SEC-02).
+ * @param {{ env: any, models: any, redis: any, log?: any, queues?: any, extraRouters?: Array<[string, import('express').Router]> }} deps
+ */
+function createApp(deps) {
+  const { env, models, redis } = deps;
+  const log =
+    deps.log ||
+    createLogger({
+      level: env.LOG_LEVEL,
+      mode: env.DATA_MODE,
+      service: env.SERVICE_NAME,
+      nodeEnv: env.NODE_ENV,
+    });
 
-// Middleware
-app.use(createHttpLogger(logger));
-app.use(cors());
-app.use(express.json());
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY);
 
-// Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/devices", deviceRoutes);
-app.use("/api/alerts", alertRoutes);
-app.use("/api/monitoring", monitoringRoutes);
-app.get("/api/test", (req, res) => {
-  res.json({ message: "API OK 🚀" });
-});
+  app.use(createHttpLogger(log));
+  app.use(buildHelmet());
+  app.use(buildCors(env));
+  app.use(requestTimeout(env.REQUEST_TIMEOUT_MS));
+  app.use(cookieParser());
+  app.use(express.json({ limit: '256kb' }));
+  app.use(checkJsonDepth(12));
 
-// Basic route for health check
-app.get("/", (req, res) => {
-  res.status(200).json({ message: "Network Monitoring Dashboard API" });
-});
+  const limiters = createRateLimiters(redis, env);
+  app.use(limiters.global);
 
-// Centralized error handling
-app.use(errorHandler);
+  const authMw = authenticate({ models, redis, env });
 
-module.exports = app;
+  // Public auth endpoints (refresh/logout require X-Requested-With: noc CSRF header)
+  app.use('/api/auth', createAuthRouter({ models, redis, env, authenticate: authMw, limiters }));
+
+  // Authenticated P0 core routes (expanded in T-013, T-014, T-017 and P1 T-101..T-110)
+  app.get('/api/v1/devices', authMw, limiters.authUser, authorize('view'), async (_req, res, next) => {
+    try {
+      const rows = await models.Device.findAll({ limit: 50, order: [['id', 'ASC']] });
+      res.json({
+        meta: {
+          data_mode: env.DATA_MODE,
+          as_of: new Date().toISOString(),
+          freshness: rows.length === 0 ? 'no_data' : 'fresh',
+          source: 'mysql',
+        },
+        items: rows.map(serializeDevice),
+        total: rows.length,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  if (Array.isArray(deps.extraRouters)) {
+    for (const [mountPath, router] of deps.extraRouters) {
+      app.use(mountPath, router);
+    }
+  }
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+module.exports = { createApp };
