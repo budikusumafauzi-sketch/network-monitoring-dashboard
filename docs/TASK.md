@@ -56,7 +56,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: up/down/up passes on empty and on a DB seeded with legacy rows; FK types equal targets; columns match SCHEMA; all indexes of SCHEMA §3–§8 exist (owner P0 item "database indexes"); a schema-validation test compares the models with the migrated DB (R-DB-01).
   Verify: `DESCRIBE`, migration round-trip, legacy-data fixture test.
 
-- [ ] **T-008 Models** · M · deps T-007
+- [x] **T-008 Models** · M · deps T-007 — *Evidence (2026-12-08): added grouped models `auth.js` (`User`, `RefreshToken`, `AuditLog`), `inventory.js` (`DeviceGroup`, `MonitoredSubnet`, `CredentialProfile`, `Device`), `system.js` (`SystemSetting`, `NotificationChannel`, `CollectorSource`) + `models/index.js` (explicit `onDelete` associations, field-allowlist serializers, derived `DEV-`/`ALT-`/`EVT-` formatters); deleted 4 legacy model files. `models.test.js` 3/3 passed (100% table/column/type/nullability schema validation against migrated MySQL 8 per R-DB-01, associations, append-only hooks, secret stripping); lint clean.*
   Refs: SCHEMA, R-CODE-04, D-14.
   Do: grouped model files (`auth`, `inventory`, `system` now; `telemetry`, `events` later) + `models/index.js` associations (explicit `onDelete`); remove legacy model files; serializers allowlist helpers.
   AC: association tests pass; no model exposes `password_hash`/`*_enc` via default `toJSON`.

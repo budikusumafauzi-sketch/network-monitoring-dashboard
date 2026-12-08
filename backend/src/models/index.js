@@ -1,0 +1,277 @@
+'use strict';
+// @ts-check
+
+const { getSequelize } = require('../config/database');
+const { defineAuthModels } = require('./auth');
+const { defineInventoryModels } = require('./inventory');
+const { defineSystemModels } = require('./system');
+
+/** @type {WeakMap<import('sequelize').Sequelize, ReturnType<typeof initModels>>} */
+const cache = new WeakMap();
+
+/**
+ * Initialize all Sequelize models and explicit associations on a Sequelize instance.
+ * Telemetry (`telemetry.js`) and events/alerts (`events.js`) join here in P1 (T-102..T-109).
+ * @param {import('sequelize').Sequelize} sequelize
+ */
+function initModels(sequelize) {
+  const existing = cache.get(sequelize);
+  if (existing) return existing;
+
+  const auth = defineAuthModels(sequelize);
+  const inventory = defineInventoryModels(sequelize);
+  const system = defineSystemModels(sequelize);
+
+  const { User, RefreshToken, AuditLog } = auth;
+  const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
+  const { SystemSetting, NotificationChannel, CollectorSource } = system;
+
+  // Auth & audit associations
+  User.hasMany(RefreshToken, { foreignKey: 'user_id', as: 'refreshTokens', onDelete: 'CASCADE' });
+  RefreshToken.belongsTo(User, { foreignKey: 'user_id', as: 'user', onDelete: 'CASCADE' });
+
+  User.hasMany(AuditLog, { foreignKey: 'user_id', as: 'auditLogs', onDelete: 'SET NULL' });
+  AuditLog.belongsTo(User, { foreignKey: 'user_id', as: 'user', onDelete: 'SET NULL' });
+
+  // Inventory associations (never cascade from Users into Devices — fixes D-14)
+  User.hasMany(Device, { foreignKey: 'created_by', as: 'createdDevices', onDelete: 'SET NULL' });
+  Device.belongsTo(User, { foreignKey: 'created_by', as: 'creator', onDelete: 'SET NULL' });
+
+  User.hasMany(MonitoredSubnet, {
+    foreignKey: 'authorized_by',
+    as: 'authorizedSubnets',
+    onDelete: 'RESTRICT',
+  });
+  MonitoredSubnet.belongsTo(User, {
+    foreignKey: 'authorized_by',
+    as: 'authorizer',
+    onDelete: 'RESTRICT',
+  });
+
+  User.hasMany(CredentialProfile, {
+    foreignKey: 'created_by',
+    as: 'credentialProfiles',
+    onDelete: 'SET NULL',
+  });
+  CredentialProfile.belongsTo(User, {
+    foreignKey: 'created_by',
+    as: 'creator',
+    onDelete: 'SET NULL',
+  });
+
+  DeviceGroup.hasMany(Device, { foreignKey: 'group_id', as: 'devices', onDelete: 'SET NULL' });
+  Device.belongsTo(DeviceGroup, { foreignKey: 'group_id', as: 'group', onDelete: 'SET NULL' });
+
+  MonitoredSubnet.hasMany(Device, { foreignKey: 'subnet_id', as: 'devices', onDelete: 'SET NULL' });
+  Device.belongsTo(MonitoredSubnet, { foreignKey: 'subnet_id', as: 'subnet', onDelete: 'SET NULL' });
+
+  CredentialProfile.hasMany(Device, {
+    foreignKey: 'credential_profile_id',
+    as: 'devices',
+    onDelete: 'SET NULL',
+  });
+  Device.belongsTo(CredentialProfile, {
+    foreignKey: 'credential_profile_id',
+    as: 'credentialProfile',
+    onDelete: 'SET NULL',
+  });
+
+  // System associations
+  User.hasMany(SystemSetting, {
+    foreignKey: 'updated_by',
+    as: 'updatedSettings',
+    onDelete: 'SET NULL',
+  });
+  SystemSetting.belongsTo(User, { foreignKey: 'updated_by', as: 'updater', onDelete: 'SET NULL' });
+
+  User.hasMany(NotificationChannel, {
+    foreignKey: 'created_by',
+    as: 'notificationChannels',
+    onDelete: 'SET NULL',
+  });
+  NotificationChannel.belongsTo(User, {
+    foreignKey: 'created_by',
+    as: 'creator',
+    onDelete: 'SET NULL',
+  });
+
+  const models = {
+    sequelize,
+    User,
+    RefreshToken,
+    AuditLog,
+    DeviceGroup,
+    MonitoredSubnet,
+    CredentialProfile,
+    Device,
+    SystemSetting,
+    NotificationChannel,
+    CollectorSource,
+  };
+  cache.set(sequelize, models);
+  return models;
+}
+
+/**
+ * Return initialized models bound to the singleton Sequelize instance (or provided instance).
+ * @param {import('sequelize').Sequelize} [sequelize]
+ */
+function getModels(sequelize) {
+  return initModels(sequelize || getSequelize());
+}
+
+// Presentation-layer domain codes derived from numeric PKs (R-CODE-08, SCHEMA §2)
+const formatDeviceCode = (id) => `DEV-${String(id).padStart(3, '0')}`;
+const formatAlertCode = (id) => `ALT-${id}`;
+const formatEventCode = (id) => `EVT-${id}`;
+
+const plain = (row) => (row && typeof row.get === 'function' ? row.get({ plain: true }) : row);
+
+// Explicit field-allowlist serializers (R-API-12: never leak password_hash, token_hash, *_enc)
+function serializeUser(row) {
+  const u = plain(row);
+  if (!u) return null;
+  return {
+    id: u.id,
+    username: u.username,
+    email: u.email,
+    role: u.role,
+    display_name: u.display_name,
+    job_title: u.job_title ?? null,
+    is_active: Boolean(u.is_active),
+    last_login_at: u.last_login_at ? new Date(u.last_login_at).toISOString() : null,
+    password_changed_at: u.password_changed_at ? new Date(u.password_changed_at).toISOString() : null,
+    created_at: u.created_at ? new Date(u.created_at).toISOString() : null,
+    updated_at: u.updated_at ? new Date(u.updated_at).toISOString() : null,
+  };
+}
+
+function serializeDevice(row) {
+  const d = plain(row);
+  if (!d) return null;
+  return {
+    id: d.id,
+    code: formatDeviceCode(d.id),
+    name: d.name,
+    hostname: d.hostname ?? null,
+    ip_address: d.ip_address,
+    description: d.description ?? null,
+    device_type: d.device_type,
+    device_subtype: d.device_subtype ?? null,
+    vendor: d.vendor ?? null,
+    model: d.model ?? null,
+    firmware_version: d.firmware_version ?? null,
+    serial_number: d.serial_number ?? null,
+    mac_address: d.mac_address ?? null,
+    location: d.location ?? null,
+    group_id: d.group_id ?? null,
+    subnet_id: d.subnet_id ?? null,
+    is_key_device: Boolean(d.is_key_device),
+    is_monitored: Boolean(d.is_monitored),
+    icmp_enabled: Boolean(d.icmp_enabled),
+    snmp_enabled: Boolean(d.snmp_enabled),
+    snmp_port: d.snmp_port,
+    credential_profile_id: d.credential_profile_id ?? null,
+    polling_interval_sec: d.polling_interval_sec ?? null,
+    impact_note: d.impact_note ?? null,
+    topology_meta: d.topology_meta ?? null,
+    discovery_source: d.discovery_source,
+    first_seen_at: d.first_seen_at ? new Date(d.first_seen_at).toISOString() : null,
+    last_seen_at: d.last_seen_at ? new Date(d.last_seen_at).toISOString() : null,
+    created_by: d.created_by ?? null,
+    created_at: d.created_at ? new Date(d.created_at).toISOString() : null,
+    updated_at: d.updated_at ? new Date(d.updated_at).toISOString() : null,
+  };
+}
+
+function serializeSubnet(row) {
+  const s = plain(row);
+  if (!s) return null;
+  return {
+    id: s.id,
+    cidr: s.cidr,
+    label: s.label,
+    is_enabled: Boolean(s.is_enabled),
+    discovery_enabled: Boolean(s.discovery_enabled),
+    authorized_by: s.authorized_by,
+    authorized_at: s.authorized_at ? new Date(s.authorized_at).toISOString() : null,
+    authorization_note: s.authorization_note ?? null,
+    last_scan_at: s.last_scan_at ? new Date(s.last_scan_at).toISOString() : null,
+    created_at: s.created_at ? new Date(s.created_at).toISOString() : null,
+    updated_at: s.updated_at ? new Date(s.updated_at).toISOString() : null,
+  };
+}
+
+function serializeCredentialProfile(row) {
+  const c = plain(row);
+  if (!c) return null;
+  return {
+    id: c.id,
+    name: c.name,
+    type: c.type,
+    username: c.username,
+    security_level: c.security_level,
+    auth_protocol: c.auth_protocol,
+    priv_protocol: c.priv_protocol ?? null,
+    context_name: c.context_name ?? null,
+    has_auth_key: Boolean(c.auth_key_enc),
+    has_priv_key: Boolean(c.priv_key_enc),
+    created_by: c.created_by ?? null,
+    created_at: c.created_at ? new Date(c.created_at).toISOString() : null,
+    updated_at: c.updated_at ? new Date(c.updated_at).toISOString() : null,
+  };
+}
+
+function serializeChannel(row) {
+  const ch = plain(row);
+  if (!ch) return null;
+  return {
+    id: ch.id,
+    type: ch.type,
+    name: ch.name,
+    is_enabled: Boolean(ch.is_enabled),
+    display_target: ch.display_target,
+    configured: Boolean(ch.config_enc),
+    severities: ch.severities || [],
+    is_escalation_target: Boolean(ch.is_escalation_target),
+    last_status: ch.last_status,
+    last_checked_at: ch.last_checked_at ? new Date(ch.last_checked_at).toISOString() : null,
+    last_error: ch.last_error ?? null,
+    created_by: ch.created_by ?? null,
+    created_at: ch.created_at ? new Date(ch.created_at).toISOString() : null,
+    updated_at: ch.updated_at ? new Date(ch.updated_at).toISOString() : null,
+  };
+}
+
+function serializeAuditLog(row) {
+  const a = plain(row);
+  if (!a) return null;
+  return {
+    id: Number(a.id),
+    user_id: a.user_id ?? null,
+    actor_label: a.actor_label,
+    action: a.action,
+    entity_type: a.entity_type,
+    entity_id: a.entity_id ?? null,
+    before_json: a.before_json ?? null,
+    after_json: a.after_json ?? null,
+    ip: a.ip ?? null,
+    user_agent: a.user_agent ?? null,
+    request_id: a.request_id ?? null,
+    created_at: a.created_at ? new Date(a.created_at).toISOString() : null,
+  };
+}
+
+module.exports = {
+  initModels,
+  getModels,
+  formatDeviceCode,
+  formatAlertCode,
+  formatEventCode,
+  serializeUser,
+  serializeDevice,
+  serializeSubnet,
+  serializeCredentialProfile,
+  serializeChannel,
+  serializeAuditLog,
+};
