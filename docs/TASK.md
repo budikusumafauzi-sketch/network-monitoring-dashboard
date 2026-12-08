@@ -238,7 +238,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: every OV id present with `data-dm` root and honest states; numbers equal PG-2/PG-5 where shared; the **Thresholds** button opens the Alert Thresholds drawer (OV-30, UA-14) backed by `GET/PUT /api/v1/alert-rules`.
   Verify: component tests + API tests.
 
-- [ ] **T-111 Devices page (PG-2) and details drawer** · L · deps T-101, T-019
+- [x] **T-111 Devices page (PG-2) and details drawer** · L · deps T-101, T-019 — *Evidence (2026-12-08): enriched `getDevicesSummary` in `backend/src/services/inventory.js` with shared authoritative `computeCurrentNetworkHealth` (`I-01`/`R-DATA-09`), dynamic breadcrumb `crumbs`, Dual-PSU/Firmware-Compliance (Core vs Edge)/Incident-Tickets cards (`DV-20..22`), and enriched `getDeviceDetails` interfaces w/ latest `in_bps`/`out_bps`/`in_pps`/`out_pps`/utilization + 1h ICMP RTT history (`UA-6`). Built `frontend/src/pages/devices/{index,DeviceDrawer,DeviceModal}.tsx` matching `2 Device List Core Network.png` (`DV-01…DV-22`, `/` search shortcut, 8 chips incl. `Critical` & `Servers` incl. firewalls `OQ-03`, sortable table, red `.is-down` tint w/ warning/`wifi_off` glyphs, `0m (Offline)`/`0m (No ping)` & `ERR_TIMEOUT`/`UNREACHABLE`, pagination `I-06`, CSV/JSON export, 480px `UA-6` slide-over drawer, Admin `UA-5` Add/Edit modal w/ `R-SEC-18` authorization attestation). Verified: BE `eslint` 0, `inventory.test.js` 3/3 passed; FE `tsc=0`, `eslint=0`, `vitest` 7/7 passed (`pages.test.tsx` confirms all 22 `DV-01..22` IDs, `.is-down` styling, and exactly 1 fetch per page change), `vite build` clean.*
   Refs: DESIGN §6.1 (DV-01…22), UA-6.
   AC: all DV ids; export works; DOWN row styling; one data fetch per page change.
 

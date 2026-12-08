@@ -13,6 +13,7 @@ const {
   serializeInterface,
   formatDeviceCode,
 } = require('../models');
+const { computeCurrentNetworkHealth } = require('./aggregation');
 
 const DEVICE_TYPES = /** @type {const} */ (['router', 'switch', 'firewall', 'access_point', 'server']);
 const DEVICE_SUBTYPES = /** @type {const} */ (['storage', 'database', 'application']);
@@ -505,24 +506,114 @@ async function getDevicesSummary({ models, env }) {
   `);
   const rtt = /** @type {any} */ (Array.isArray(rttRows) && rttRows[0] ? rttRows[0] : {});
 
+  // Shared authoritative Network Health (R-DATA-09, I-01: identical to PG-1 OV-06)
+  const healthSnap = await computeCurrentNetworkHealth({ sequelize: models.sequelize, models, env });
+
+  // Dynamic breadcrumb from settings (DV-01, I-12)
+  const crumbRows = await models.SystemSetting.findAll({
+    where: { setting_key: ['network.asn', 'network.vlan_label', 'network.fabric_label'] },
+    raw: true,
+  });
+  const cMap = Object.fromEntries(crumbRows.map((r) => [r.setting_key, r.value]));
+  const crumbs = [
+    `AS${cMap['network.asn'] ?? 64512}`,
+    String(cMap['network.vlan_label'] || 'INFRA-VLAN-10'),
+    String(cMap['network.fabric_label'] || 'CORE_SWITCH_FABRIC'),
+  ];
+
+  // Dual-PSU Resiliency (DV-20)
+  let psuRedundant = 0;
+  let psuReporting = 0;
+  try {
+    const [psuRows] = await models.sequelize.query(`
+      SELECT COUNT(*) AS reporting, SUM(CASE WHEN dm.value >= 1 THEN 1 ELSE 0 END) AS redundant
+      FROM DeviceMetrics dm
+      INNER JOIN (
+        SELECT device_id, MAX(collected_at) AS max_ts
+        FROM DeviceMetrics WHERE metric = 'psu_redundant' GROUP BY device_id
+      ) latest ON latest.device_id = dm.device_id AND latest.max_ts = dm.collected_at
+      WHERE dm.metric = 'psu_redundant'
+    `);
+    const pr = /** @type {any} */ (Array.isArray(psuRows) && psuRows[0] ? psuRows[0] : {});
+    psuReporting = Number(pr.reporting || 0);
+    psuRedundant = Number(pr.redundant || 0);
+  } catch (_err) {
+    // DeviceMetrics unavailable
+  }
+
+  // Core vs Edge Firmware Compliance (DV-21)
+  let corePct = null;
+  let edgePct = null;
+  if (baselineSetting && Object.keys(baselineSetting).length > 0) {
+    const [fwDevs] = await models.sequelize.query(`
+      SELECT d.vendor, d.model, d.firmware_version, g.name AS group_name
+      FROM Devices d LEFT JOIN DeviceGroups g ON g.id = d.group_id
+    `);
+    let cTot = 0; let cOk = 0; let eTot = 0; let eOk = 0;
+    for (const d of /** @type {any[]} */ (fwDevs || [])) {
+      const k = `${d.vendor || ''} ${d.model || ''}`.trim();
+      if (!k || !Object.prototype.hasOwnProperty.call(baselineSetting, k)) continue;
+      const ok = d.firmware_version === baselineSetting[k];
+      const gn = String(d.group_name || '').toLowerCase();
+      if (gn.includes('core')) { cTot += 1; if (ok) cOk += 1; }
+      else { eTot += 1; if (ok) eOk += 1; }
+    }
+    if (cTot > 0) corePct = Math.round((cOk / cTot) * 100);
+    if (eTot > 0) edgePct = Math.round((eOk / eTot) * 100);
+  }
+
+  // Auto-generated open incident tickets pending ACK (DV-22)
+  let pendingTickets = 0;
+  if (models.Alert) {
+    pendingTickets = await models.Alert.count({ where: { status: 'open', rule_id: { [Op.ne]: null } } });
+  }
+
   return {
     meta: {
       data_mode: env.DATA_MODE,
-      as_of: new Date().toISOString(),
-      freshness: counts.total === 0 ? 'no_data' : rtt.last_check_at ? 'fresh' : 'no_data',
+      as_of: healthSnap.as_of,
+      freshness: counts.total === 0 ? 'no_data' : healthSnap.freshness,
       source: 'mysql',
+    },
+    crumbs,
+    health: {
+      value: healthSnap.health,
+      label: healthSnap.caption,
+      state: healthSnap.freshness,
     },
     counts,
     telemetry: {
-      avg_rtt_ms: rtt.avg_rtt_ms !== null && rtt.avg_rtt_ms !== undefined ? Number(Number(rtt.avg_rtt_ms).toFixed(2)) : null,
+      avg_rtt_ms:
+        healthSnap.components.mean_rtt_ms !== null
+          ? healthSnap.components.mean_rtt_ms
+          : rtt.avg_rtt_ms !== null && rtt.avg_rtt_ms !== undefined
+            ? Number(Number(rtt.avg_rtt_ms).toFixed(2))
+            : null,
       avg_jitter_ms: rtt.avg_jitter_ms !== null && rtt.avg_jitter_ms !== undefined ? Number(Number(rtt.avg_jitter_ms).toFixed(2)) : null,
       avg_loss_pct: rtt.avg_loss_pct !== null && rtt.avg_loss_pct !== undefined ? Number(Number(rtt.avg_loss_pct).toFixed(3)) : null,
       last_check_at: rtt.last_check_at ? new Date(rtt.last_check_at).toISOString() : null,
     },
     firmware: {
       compliance_pct: firmwareCompliant,
+      core_pct: corePct,
+      edge_pct: edgePct,
       evaluated_devices: firmwareEvaluated,
       status: firmwareStatus,
+    },
+    cards: {
+      psu: {
+        redundant: psuRedundant,
+        reporting: psuReporting,
+        total: counts.total,
+        state: psuReporting > 0 ? 'fresh' : 'not_configured',
+      },
+      firmware: {
+        compliance_pct: firmwareCompliant,
+        core_pct: corePct,
+        edge_pct: edgePct,
+        state: firmwareStatus,
+      },
+      tickets: pendingTickets,
     },
   };
 }
@@ -569,6 +660,57 @@ async function getDeviceDetails({ models, env }, id) {
     recentEvents = eRows.map((e) => (typeof e.get === 'function' ? e.get({ plain: true }) : e));
   }
 
+  // Attach latest InterfaceMetrics (in_bps, out_bps, in_pps, out_pps, utilization) & 1h RTT history for UA-6 drawer
+  const serializedIfs = (device.interfaces || []).map(serializeInterface);
+  if (serializedIfs.length > 0 && models.InterfaceMetric) {
+    const ifIds = serializedIfs.map((i) => i.id);
+    const [latestIf] = await models.sequelize.query(
+      `SELECT im.interface_id, im.in_bps, im.out_bps, im.in_pps, im.out_pps,
+              im.in_errors, im.out_errors, im.in_discards, im.out_discards, im.collected_at
+       FROM InterfaceMetrics im
+       INNER JOIN (
+         SELECT interface_id, MAX(collected_at) AS max_ts
+         FROM InterfaceMetrics
+         WHERE interface_id IN (${ifIds.map(() => '?').join(',')})
+         GROUP BY interface_id
+       ) l ON l.interface_id = im.interface_id AND l.max_ts = im.collected_at`,
+      { replacements: ifIds }
+    );
+    const byIf = new Map();
+    for (const r of /** @type {any[]} */ (latestIf || [])) byIf.set(Number(r.interface_id), r);
+    for (const iface of serializedIfs) {
+      const m = byIf.get(Number(iface.id));
+      iface.in_bps = m ? Number(m.in_bps) : null;
+      iface.out_bps = m ? Number(m.out_bps) : null;
+      iface.in_pps = m && m.in_pps !== null ? Number(m.in_pps) : null;
+      iface.out_pps = m && m.out_pps !== null ? Number(m.out_pps) : null;
+      iface.in_errors = m ? Number(m.in_errors) : 0;
+      iface.out_errors = m ? Number(m.out_errors) : 0;
+      iface.utilization_pct =
+        m && iface.speed_bps && iface.speed_bps > 0
+          ? Number(Math.min(100, (Math.max(Number(m.in_bps), Number(m.out_bps)) / iface.speed_bps) * 100).toFixed(2))
+          : null;
+    }
+  }
+
+  let rttHistory = [];
+  if (models.MonitoringCheck) {
+    const [hRows] = await models.sequelize.query(
+      `SELECT collected_at, latency_ms, packet_loss_pct, status
+       FROM MonitoringChecks
+       WHERE device_id = ? AND check_type = 'icmp'
+         AND collected_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 1 HOUR)
+       ORDER BY collected_at ASC LIMIT 120`,
+      { replacements: [id] }
+    );
+    rttHistory = /** @type {any[]} */ (hRows || []).map((r) => ({
+      ts: new Date(r.collected_at).toISOString(),
+      rtt_ms: r.latency_ms !== null ? Number(r.latency_ms) : null,
+      loss_pct: r.packet_loss_pct !== null ? Number(r.packet_loss_pct) : null,
+      status: r.status,
+    }));
+  }
+
   const serialized = serializeDevice(device);
   return {
     meta: {
@@ -578,7 +720,8 @@ async function getDeviceDetails({ models, env }, id) {
       source: 'mysql',
     },
     device: serialized,
-    interfaces: (device.interfaces || []).map(serializeInterface),
+    interfaces: serializedIfs,
+    rtt_history: rttHistory,
     recent_alerts: recentAlerts,
     recent_events: recentEvents,
   };

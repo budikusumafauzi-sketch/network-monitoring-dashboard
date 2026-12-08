@@ -8,9 +8,7 @@ import { ToastViewport } from './components/ui/overlays';
 
 const LoginPage = lazy(() => import('./pages/login'));
 const OverviewPage = lazy(() => import('./pages/overview'));
-const DevicesPage = lazy(() =>
-  import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.DevicesPlaceholder }))
-);
+const DevicesPage = lazy(() => import('./pages/devices'));
 const TopologyPage = lazy(() =>
   import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.TopologyPlaceholder }))
 );
