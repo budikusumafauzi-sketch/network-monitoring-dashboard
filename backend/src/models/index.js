@@ -5,6 +5,7 @@ const { getSequelize } = require('../config/database');
 const { defineAuthModels } = require('./auth');
 const { defineInventoryModels } = require('./inventory');
 const { defineSystemModels } = require('./system');
+const { defineTelemetryModels } = require('./telemetry');
 
 /** @type {WeakMap<import('sequelize').Sequelize, ReturnType<typeof initModels>>} */
 const cache = new WeakMap();
@@ -21,10 +22,12 @@ function initModels(sequelize) {
   const auth = defineAuthModels(sequelize);
   const inventory = defineInventoryModels(sequelize);
   const system = defineSystemModels(sequelize);
+  const telemetry = defineTelemetryModels(sequelize);
 
   const { User, RefreshToken, AuditLog } = auth;
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
+  const { DeviceState, DeviceInterface } = telemetry;
 
   // Auth & audit associations
   User.hasMany(RefreshToken, { foreignKey: 'user_id', as: 'refreshTokens', onDelete: 'CASCADE' });
@@ -95,6 +98,13 @@ function initModels(sequelize) {
     onDelete: 'SET NULL',
   });
 
+  // Telemetry state & interface associations (M-005)
+  Device.hasOne(DeviceState, { foreignKey: 'device_id', as: 'state', onDelete: 'CASCADE' });
+  DeviceState.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'CASCADE' });
+
+  Device.hasMany(DeviceInterface, { foreignKey: 'device_id', as: 'interfaces', onDelete: 'CASCADE' });
+  DeviceInterface.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'CASCADE' });
+
   const models = {
     sequelize,
     User,
@@ -104,6 +114,8 @@ function initModels(sequelize) {
     MonitoredSubnet,
     CredentialProfile,
     Device,
+    DeviceState,
+    DeviceInterface,
     SystemSetting,
     NotificationChannel,
     CollectorSource,
@@ -146,10 +158,56 @@ function serializeUser(row) {
   };
 }
 
+function serializeDeviceState(row) {
+  const s = plain(row);
+  if (!s) return null;
+  return {
+    device_id: s.device_id,
+    status: s.status,
+    status_since: s.status_since ? new Date(s.status_since).toISOString() : null,
+    last_check_at: s.last_check_at ? new Date(s.last_check_at).toISOString() : null,
+    last_success_at: s.last_success_at ? new Date(s.last_success_at).toISOString() : null,
+    last_rtt_ms: s.last_rtt_ms ?? null,
+    last_jitter_ms: s.last_jitter_ms ?? null,
+    last_loss_pct: s.last_loss_pct ?? null,
+    consecutive_failures: s.consecutive_failures ?? 0,
+    error_code: s.error_code ?? null,
+    uptime_seconds: s.uptime_seconds !== null && s.uptime_seconds !== undefined ? Number(s.uptime_seconds) : null,
+    uptime_sampled_at: s.uptime_sampled_at ? new Date(s.uptime_sampled_at).toISOString() : null,
+    cpu_pct: s.cpu_pct ?? null,
+    mem_pct: s.mem_pct ?? null,
+    capabilities: s.capabilities ?? null,
+    data_source: s.data_source,
+    updated_at: s.updated_at ? new Date(s.updated_at).toISOString() : null,
+  };
+}
+
+function serializeInterface(row) {
+  const i = plain(row);
+  if (!i) return null;
+  return {
+    id: i.id,
+    device_id: i.device_id,
+    if_index: i.if_index,
+    if_name: i.if_name,
+    if_alias: i.if_alias ?? null,
+    if_type: i.if_type ?? null,
+    speed_bps: i.speed_bps !== null && i.speed_bps !== undefined ? Number(i.speed_bps) : null,
+    mac_address: i.mac_address ?? null,
+    admin_status: i.admin_status,
+    oper_status: i.oper_status,
+    is_uplink: Boolean(i.is_uplink),
+    poll_class: i.poll_class,
+    counter_bits: i.counter_bits,
+    last_change_at: i.last_change_at ? new Date(i.last_change_at).toISOString() : null,
+    updated_at: i.updated_at ? new Date(i.updated_at).toISOString() : null,
+  };
+}
+
 function serializeDevice(row) {
   const d = plain(row);
   if (!d) return null;
-  return {
+  const out = {
     id: d.id,
     code: formatDeviceCode(d.id),
     name: d.name,
@@ -182,6 +240,12 @@ function serializeDevice(row) {
     created_at: d.created_at ? new Date(d.created_at).toISOString() : null,
     updated_at: d.updated_at ? new Date(d.updated_at).toISOString() : null,
   };
+  if (d.state !== undefined) out.state = serializeDeviceState(d.state);
+  if (d.subnet !== undefined) out.subnet = d.subnet ? { id: d.subnet.id, cidr: d.subnet.cidr, label: d.subnet.label } : null;
+  if (d.group !== undefined) out.group = d.group ? { id: d.group.id, name: d.group.name, kind: d.group.kind, label: d.group.label } : null;
+  if (d.credentialProfile !== undefined) out.credential_profile = serializeCredentialProfile(d.credentialProfile);
+  if (Array.isArray(d.interfaces)) out.interfaces = d.interfaces.map(serializeInterface);
+  return out;
 }
 
 function serializeSubnet(row) {
@@ -270,6 +334,8 @@ module.exports = {
   formatEventCode,
   serializeUser,
   serializeDevice,
+  serializeDeviceState,
+  serializeInterface,
   serializeSubnet,
   serializeCredentialProfile,
   serializeChannel,

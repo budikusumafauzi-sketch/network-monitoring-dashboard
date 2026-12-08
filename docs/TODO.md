@@ -13,12 +13,12 @@
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1 | 22 (+1 fix) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0` (§2) |
-| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 0 | 0 | ☐ not run | — |
+| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 1 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `Checkpoint G0 (paused for owner review; next T-101)` · Last session: 2026-12-08 · Last commit: `G0` · Mode under test: DEMO
+Current task: `T-102` · Last session: 2026-12-08 · Last commit: `T-101` · Mode under test: DEMO
 
 <sub>*All 22 P0 tasks + `T-fix-1` are `[x]` DONE locally; 3 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions push, `BLK-03` Chrome DevTools remote-debugging screenshot) are logged in §5.</sub>
 
@@ -93,7 +93,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-01 | `node_modules` committed (14,943 files) | T-002 | fixed (T-002) |
 | D-02 | `backend/.env` committed | T-002, T-004 | fixed (T-002 removed; T-004 Zod env guard + `gen-secrets.sh`) |
 | D-03 | `startMonitoring()` never called | T-102 | open |
-| D-04 | device controller stubs, hardcoded data | T-101 | open |
+| D-04 | device controller stubs, hardcoded data | T-101 | fixed (T-101) |
 | D-05 | `GET /api/devices` unauthenticated | T-011 | fixed (T-011) |
 | D-06 | register accepts `role` | T-010 | fixed (T-010) |
 | D-07 | `protect` logs Authorization header; null-user crash | T-011 | fixed (T-005, T-011) |
@@ -103,7 +103,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | fixed (T-020) |
 | D-12 | no migrations/pool; root DB user, empty password | T-006 | fixed (T-006) |
 | D-13 | in-memory `Map` for status | T-102 | open |
-| D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | partial (T-007 changed FK to `created_by SET NULL`; org-wide scoping in T-101) |
+| D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | fixed (T-007 `created_by SET NULL`; T-101 org-wide Inventory API) |
 | D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | fixed (T-002 duplicates removed; T-019 TS router/shell + in-memory auth, 0 storage hits) |
 | D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | fixed (T-003 fixed deps + Vitest; T-021 CI pipeline, license/audit gates, Trivy-clean images) |
 | D-17 | README claims features that do not run | T-904 | open |
@@ -118,7 +118,7 @@ The agent never asks about these. Each row names the exact owner action; the sam
 | ID | Task | Type | Missing item / finding | Owner action when convenient | Honest UI state meanwhile | Status |
 |---|---|---|---|---|---|---|
 | BLK-01 | T-020 | BLOCKED-EXTERNAL | Production domain name & CA-signed TLS certificate (`server.crt`/`server.key`) | Provide CA/Let's Encrypt cert & key in `infra/nginx/certs/` (or mount path in `.env.production`) before exposing externally | Dev self-signed SAN cert serves `https://localhost` cleanly | open |
-| BLK-02 | T-021 | BLOCKED-EXTERNAL | Remote GitHub Actions run (`origin/master` does not yet contain local rebuild commits) | Push `master` and tags (`git push origin master --tags`) after reviewing checkpoints, then open GitHub Actions → `CI` workflow | All CI steps passed locally (`TRIVY_BE=0`, `TRIVY_WEB=0`, `SECRET_SCAN=0`, 68 BE + 5 FE tests green) | open |
+| BLK-02 | T-021 | BLOCKED-EXTERNAL | Remote GitHub Actions `CI` workflow result check (branch `master` + tags `pre-rebuild`, `checkpoint/G0`, `checkpoint/G0-r1` pushed to `origin` at `fae6157`) | Open `https://github.com/budikusumafauzi-sketch/network-monitoring-dashboard/actions` to confirm remote runner green | Pushed cleanly; all CI steps passed locally (`TRIVY_BE=0`, `TRIVY_WEB=0`, `SECRET_SCAN=0`, 68 BE + 5 FE tests green) | pushed (awaiting check) |
 | BLK-03 | T-019 / G0 | BLOCKED-EXTERNAL | Live Chrome DevTools screenshot of `https://localhost/` (`ENOENT: DevToolsActivePort`) | Superseded per owner G0 `FEEDBACK`: Playwright `1.65.2` with bundled Chromium installed in `frontend/` devDependencies | Verified live at `1292×860`: `DOKUMEN INFORMASI/_evidence/g0-login.png` & `g0-shell.png` captured cleanly (0 CSP/page errors) | resolved (T-fix-2) |
 
 Likely entries to watch for: DESIGN MASTER images absent (T-118) · Linux host/real device for ICMP/SNMP/syslog/flow/LLDP tests (T-119) · SMTP, Slack, PagerDuty credentials (T-103) · S3 bucket (T-203) · TLS certificate/domain (T-020, T-210) · GitHub Actions/remote host access (T-021, T-207).

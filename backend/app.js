@@ -11,13 +11,12 @@ const {
   checkJsonDepth,
   createRateLimiters,
 } = require('./src/middleware/security');
-const { authenticate, authorize } = require('./src/middleware/auth');
-const { paginationQuery, checkRequest } = require('./src/middleware/validate');
+const { authenticate } = require('./src/middleware/auth');
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 const { createAuthRouter } = require('./src/routes/auth');
 const { createSystemRouter } = require('./src/routes/system');
 const { createSettingsRouter } = require('./src/routes/settings');
-const { serializeDevice } = require('./src/models');
+const { createInventoryRouters } = require('./src/routes/inventory');
 
 /**
  * Construct the hardened Express application with injected runtime dependencies.
@@ -82,41 +81,19 @@ function createApp(deps) {
     })
   );
 
-  // Authenticated P0 core routes (expanded in T-014, T-017 and P1 T-101..T-110)
-  app.get(
-    '/api/v1/devices',
-    authMw,
-    limiters.authUser,
-    authorize('view'),
-    paginationQuery({ defaultLimit: 50, maxLimit: 200 }),
-    checkRequest,
-    async (req, res, next) => {
-      try {
-        const limit = Number(req.query.limit) || 50;
-        const page = Number(req.query.page) || 1;
-        const offset = (page - 1) * limit;
-        const { rows, count } = await models.Device.findAndCountAll({
-          limit,
-          offset,
-          order: [['id', 'ASC']],
-        });
-        res.json({
-          meta: {
-            data_mode: env.DATA_MODE,
-            as_of: new Date().toISOString(),
-            freshness: count === 0 ? 'no_data' : 'fresh',
-            source: 'mysql',
-          },
-          items: rows.map(serializeDevice),
-          page,
-          limit,
-          total: count,
-        });
-      } catch (err) {
-        next(err);
-      }
-    }
-  );
+  // Inventory APIs: Devices, Subnets, CredentialProfiles, DeviceGroups (T-101)
+  const { devicesRouter, credentialsRouter, subnetsRouter, groupsRouter } = createInventoryRouters({
+    models,
+    env,
+    redis,
+    authenticate: authMw,
+    limiters,
+    onSubnetEnabled: deps.onSubnetEnabled,
+  });
+  app.use('/api/v1/devices', devicesRouter);
+  app.use('/api/v1/subnets', subnetsRouter);
+  app.use('/api/v1/credentials', credentialsRouter);
+  app.use('/api/v1/groups', groupsRouter);
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {
