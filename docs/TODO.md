@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 10 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 11 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-010` · Last session: 2026-12-08 · Last commit: `T-008` · Mode under test: DEMO
+Current task: `T-011` · Last session: 2026-12-08 · Last commit: `T-010` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -83,7 +83,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-03 | `startMonitoring()` never called | T-102 | open |
 | D-04 | device controller stubs, hardcoded data | T-101 | open |
 | D-05 | `GET /api/devices` unauthenticated | T-011 | open |
-| D-06 | register accepts `role` | T-010 | open |
+| D-06 | register accepts `role` | T-010 | fixed (T-010) |
 | D-07 | `protect` logs Authorization header; null-user crash | T-011 | partial (token log removed T-005; auth middleware rewrite T-011) |
 | D-08 | wildcard CORS, no Helmet/rate limit/body limit | T-012 | fixed (T-012) |
 | D-09 | Pino always pretty (not JSON) | T-005 | fixed (T-005) |

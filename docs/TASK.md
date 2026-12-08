@@ -68,7 +68,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: 100 concurrent `cached()` calls → one loader execution; reconnect after Redis restart.
   Verify: test + manual restart.
 
-- [ ] **T-010 Authentication** · L · deps T-007, T-008, T-009
+- [x] **T-010 Authentication** · L · deps T-007, T-008, T-009 — *Evidence (2026-12-08): added `src/services/auth.js`, `src/controllers/auth.js`, `src/routes/auth.js`, `src/scripts/createAdmin.js`; removed legacy `authController.js`/`authRoutes.js`. `auth.test.js` 4/4 passed on MySQL 8 + Redis 7 (register closed by default, forged `role:"admin"` yields `user` w/ bcrypt cost 12, HS256 JWT w/o `role`, `X-Requested-With: noc` CSRF, refresh rotation + family reuse revocation, 5-failure lockout w/ generic 401, `alg:none` rejected, one-time `bootstrapAdmin`, redacted `AuditLogs`); lint clean.*
   Refs: D-06, R-SEC-01/04/05/06/20, P-14, ARCH §7.
   Do: `/api/auth/login|refresh|logout|me`; bcrypt cost 12; password policy; lockout (Redis); refresh rotation + reuse detection; cookie flags; `X-Requested-With` check; `npm run admin:create` bootstrap (env creds, once); registration endpoint disabled unless `security.allow_public_registration` and then **forces `triage`**; audit entries.
   AC: register with `role:"admin"` ignored and the new account gets role `user`; 5 failed logins lock 15 min; reused refresh revokes family; `alg:none` rejected; generic login error.
