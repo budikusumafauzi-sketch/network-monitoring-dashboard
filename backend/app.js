@@ -21,6 +21,7 @@ const { createMonitoringRouter } = require('./src/routes/monitoring');
 const { createAlertsRouters } = require('./src/routes/alerts');
 const { createLogsRouter } = require('./src/routes/logs');
 const { createTopologyRouter } = require('./src/routes/topology');
+const { createOverviewRouters } = require('./src/routes/overview');
 const { enqueueSubnetSweep } = require('./src/services/discovery');
 
 /**
@@ -134,6 +135,16 @@ function createApp(deps) {
     '/api/v1/topology',
     createTopologyRouter({ models, env, redis, queues: deps.queues, authenticate: authMw, limiters })
   );
+  const { overviewRouter, reportsRouter, searchRouter } = createOverviewRouters({
+    models,
+    env,
+    redis,
+    authenticate: authMw,
+    limiters,
+  });
+  app.use('/api/v1/overview', overviewRouter);
+  app.use('/api/v1/reports', reportsRouter);
+  app.use('/api/v1/search', searchRouter);
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {

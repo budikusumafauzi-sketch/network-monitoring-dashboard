@@ -4,11 +4,10 @@ import { AppProviders } from './app/providers';
 import { useAuth } from './app/AuthContext';
 import { AppShell } from './components/shell/AppShell';
 import { Skeleton } from './components/ui/primitives';
+import { ToastViewport } from './components/ui/overlays';
 
 const LoginPage = lazy(() => import('./pages/login'));
-const OverviewPage = lazy(() =>
-  import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.OverviewPlaceholder }))
-);
+const OverviewPage = lazy(() => import('./pages/overview'));
 const DevicesPage = lazy(() =>
   import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.DevicesPlaceholder }))
 );
@@ -86,6 +85,7 @@ export default function App() {
     <AppProviders>
       <BrowserRouter>
         <AppRoutes />
+        <ToastViewport />
       </BrowserRouter>
     </AppProviders>
   );
