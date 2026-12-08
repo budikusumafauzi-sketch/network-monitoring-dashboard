@@ -116,7 +116,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: invalid values rejected; revision increments once per save; workers observe the new revision ≤ 10 s; secrets never returned.
   Verify: integration tests + two-process revision test.
 
-- [ ] **T-018 Seeder framework and mode guards** · M · deps T-008, T-017
+- [x] **T-018 Seeder framework and mode guards** · M · deps T-008, T-017 — *Evidence (2026-12-08): added `src/utils/prng.js` (`mulberry32`, `anchorTime`), `src/services/modeGuard.js` (startup guards for DEMO marker and LIVE contamination across `@noc.demo`, `discovery_source='seed'`, and dynamic `data_source` columns), `seeders/demo.js` (deterministic idempotent skeleton: 4 `@noc.demo` users, 4 groups, 5 subnets, 9 fixed devices, 4 channels), `seeders/run.js`. `seeder.test.js` 4/4 passed; `npm run db:seed:demo` exit 0; `DATA_MODE=live npm run db:seed:demo` exit 1 (`FATAL R-DATA-04`); lint clean.*
   Refs: R-DATA-01…04, P-16, ADR-02.
   Do: `utils/prng.js`; seeder runner for `db:seed:demo`; `meta.data_mode` marker; startup guards for both modes; demo users (`@noc.demo`); refusal when run in LIVE.
   AC: guard test: LIVE start fails with seed rows or demo users; DEMO seed refuses if mode ≠ demo; seeding twice is idempotent (skeleton dataset).
