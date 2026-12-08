@@ -1,6 +1,7 @@
 'use strict';
 // @ts-check
 
+const crypto = require('crypto');
 const { Op, Transaction } = require('sequelize');
 const { z } = require('zod');
 const { withTxRetry } = require('../config/database');
@@ -215,6 +216,28 @@ async function openAlert({ models, redis, env }, data) {
 
   if (result.created && result.alert) {
     await publishRealtime(redis, env, 'v1:alert.created', result.alert, `alert:${result.alert.id}`);
+  }
+  if (result.created && models.EventLog) {
+    const hash = crypto
+      .createHash('sha256')
+      .update(`alert_engine\x1f${result.alert.id}\x1fopen\x1f${now.toISOString()}`)
+      .digest()
+      .subarray(0, 16);
+    models.EventLog.create({
+      device_id: result.alert.device_id,
+      source_type: 'alert_engine',
+      severity: result.alert.severity,
+      app_name: 'alert-engine',
+      event_class: 'probe',
+      message: `${formatAlertCode(result.alert.id)} opened: ${result.alert.title} — ${result.alert.message}`.slice(0, 1000),
+      raw_payload: { alert_id: result.alert.id, code: formatAlertCode(result.alert.id), priority: result.alert.priority, dedup_key: dedupKey },
+      alert_id: result.alert.id,
+      occurrence_count: 1,
+      occurred_at: now,
+      ingested_at: now,
+      dedup_hash: hash,
+      data_source: 'system',
+    }).catch(() => {});
   }
   return result;
 }

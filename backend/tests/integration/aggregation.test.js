@@ -38,7 +38,7 @@ describe('T-105 Aggregation, MetricRollups, and Network Health', () => {
   const bucketBase = new Date('2026-12-08T05:10:00.000Z');
 
   beforeAll(async () => {
-    env = getEnv({ ...process.env, DATA_MODE: 'demo', RATE_LIMIT_LOGIN_MAX: 200 });
+    env = { ...getEnv(), DATA_MODE: 'demo', RATE_LIMIT_LOGIN_MAX: 200 };
     sequelize = getSequelize(env);
     models = getModels(sequelize);
     redis = createRedisClient(env, { role: 'test-agg' });

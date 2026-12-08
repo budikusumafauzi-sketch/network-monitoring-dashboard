@@ -602,9 +602,10 @@ async function ingestSyslogBatch(ctx) {
       .publish(
         modeKey(env.DATA_MODE, 'realtime'),
         JSON.stringify({
-          room: 'page:logs',
+          rooms: ['page:logs', 'page:overview'],
           event: 'v1:log.batch',
-          data: { items: createdForRealtime.slice(0, 50), as_of: now.toISOString() },
+          coalesceKey: 'log.batch',
+          payload: { items: createdForRealtime.slice(0, 50), as_of: now.toISOString() },
         })
       )
       .catch(() => {});

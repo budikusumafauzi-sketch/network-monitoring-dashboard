@@ -14,6 +14,7 @@ const { createQueueRegistry } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
 const { recordCollectorHeartbeat } = require('./src/collectors/icmp');
 const { startSyslogServer, loadKnownDeviceIpMap } = require('./src/collectors/syslog');
+const { installApplicationLogSink } = require('./src/services/logs');
 
 /**
  * Dedicated passive telemetry collector entrypoint (Syslog UDP/TCP; NetFlow/IPFIX/sFlow added in T-108).
@@ -51,6 +52,10 @@ async function startCollector() {
   const stateRedis = createRedisClient(env, { role: 'collector-state' });
   const queues = createQueueRegistry({ env, connection: bullConn });
   const ingestEventsQueue = queues.get('ingest-events');
+  const appLogSink =
+    env.NODE_ENV !== 'test' && process.env.DEMO_FREEZE !== '1'
+      ? installApplicationLogSink({ models, redis: stateRedis, env })
+      : null;
 
   let knownIps = await loadKnownDeviceIpMap(models);
   const refreshTimer = setInterval(async () => {
@@ -112,6 +117,7 @@ async function startCollector() {
   installShutdown({
     queues: queues.list(),
     onBeforeClose: [
+      () => { if (appLogSink) appLogSink.uninstall(); },
       () => syslogServer.close(),
       () => queues.closeAll(),
     ],

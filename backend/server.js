@@ -13,6 +13,7 @@ const { getModels } = require('./src/models');
 const { createQueueRegistry } = require('./src/queue/queues');
 const { createRealtime } = require('./src/realtime/socket');
 const { installShutdown } = require('./src/platform/health');
+const { installApplicationLogSink } = require('./src/services/logs');
 const { createApp } = require('./app');
 
 async function start() {
@@ -40,6 +41,10 @@ async function start() {
   const redisPub = createRedisClient(env, { role: 'sio-pub' });
   const redisSub = createRedisClient(env, { role: 'sio-sub' });
   const configSub = createRedisClient(env, { role: 'api-config-sub' });
+  const appLogSink =
+    env.NODE_ENV !== 'test' && process.env.DEMO_FREEZE !== '1'
+      ? installApplicationLogSink({ models, redis, env })
+      : null;
 
   /** @type {ReturnType<typeof createRealtime> | null} */
   let realtime = null;
@@ -83,10 +88,15 @@ async function start() {
       if (channel === configChannel) {
         if (payload.flush_ms) realtime.setFlushInterval(payload.flush_ms);
       } else if (channel === realtimeChannel && payload && payload.event) {
-        const rooms = Array.isArray(payload.rooms) ? payload.rooms : ['page:overview'];
+        const rooms = Array.isArray(payload.rooms)
+          ? payload.rooms
+          : payload.room
+            ? [payload.room]
+            : ['page:overview'];
         const key = String(payload.coalesceKey || payload.event);
+        const body = payload.payload !== undefined ? payload.payload : payload.data;
         for (const room of rooms) {
-          realtime.emitBatched(room, payload.event, key, payload.payload);
+          realtime.emitBatched(room, payload.event, key, body);
         }
       }
     } catch (_err) {
@@ -99,6 +109,7 @@ async function start() {
     io: realtime,
     queues: queues.list(),
     onBeforeClose: [
+      () => { if (appLogSink) appLogSink.uninstall(); },
       async () => {
         await configSub.unsubscribe(configChannel, realtimeChannel).catch(() => {});
       },

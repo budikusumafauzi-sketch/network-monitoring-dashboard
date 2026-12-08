@@ -34,6 +34,7 @@ const {
 const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
 const { runRollupCycle } = require('./src/services/aggregation');
 const { ingestSyslogBatch } = require('./src/collectors/syslog');
+const { recordEventLog, installApplicationLogSink } = require('./src/services/logs');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
@@ -94,6 +95,12 @@ async function startWorker() {
 
   await syncRevisionFromDb();
   await writeHeartbeat();
+
+  // ADR-24: persist Pino warn+ records into EventLogs (`source_type='application'`) when not frozen
+  const appLogSink =
+    env.NODE_ENV !== 'test' && process.env.DEMO_FREEZE !== '1'
+      ? installApplicationLogSink({ models, redis: stateRedis, env })
+      : null;
 
   // Subscribe to settings config revision broadcasts (ST-01 SYNCED within <= 10s)
   const configChannel = modeKey(env.DATA_MODE, 'config');
@@ -232,7 +239,26 @@ async function startWorker() {
           probe,
           sensitivity: icmpCfg.sensitivity,
           collectorId: instanceId,
-          onTransition: (tr) => handleDeviceStatusTransition({ models, redis: stateRedis, env }, tr),
+          onTransition: async (tr) => {
+            const alertRes = await handleDeviceStatusTransition({ models, redis: stateRedis, env }, tr);
+            await recordEventLog({
+              models,
+              redis: stateRedis,
+              env,
+              deviceId: dev.id,
+              sourceType: 'monitor',
+              severity: tr.toStatus === 'down' ? 'critical' : tr.toStatus === 'warning' ? 'warning' : 'info',
+              eventClass: 'probe',
+              hostname: dev.name,
+              sourceIp: dev.ip_address,
+              appName: 'icmp-monitor',
+              message: `Device ${dev.name} (${dev.ip_address}) transitioned ${tr.fromStatus} -> ${tr.toStatus}${tr.probe?.error_code ? ` (${tr.probe.error_code})` : ''}`,
+              rawPayload: { from: tr.fromStatus, to: tr.toStatus, probe: tr.probe || null },
+              alertId: alertRes?.alert?.id ?? null,
+              dataSource: 'icmp',
+            }).catch(() => {});
+            return alertRes;
+          },
         });
         await recordCollectorHeartbeat({
           models,
@@ -393,6 +419,7 @@ async function startWorker() {
     workers,
     queues: queues.list(),
     onBeforeClose: [
+      () => { if (appLogSink) appLogSink.uninstall(); },
       () => outbox.stop(),
       async () => {
         await subRedis.unsubscribe(configChannel).catch(() => {});
