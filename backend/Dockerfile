@@ -1,7 +1,7 @@
 # Multi-stage Node 22 LTS Alpine image serving api (`server.js`) and worker (`worker.js`)
 # Rules: R-INF-02, R-INF-04, R-SEC-23, R-REL-08, R-REL-09, ADR-01, ADR-11
 
-FROM node:22-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
@@ -12,7 +12,7 @@ RUN npm ci --omit=dev \
   && rm -f /app/node_modules/.package-lock.json \
   && node -e "const b=require('bcrypt'); if (!b.compareSync('ok', b.hashSync('ok', 4))) process.exit(1)"
 
-FROM node:22-alpine AS runtime
+FROM node:26-alpine AS runtime
 RUN apk upgrade --no-cache && apk add --no-cache iputils tini \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
             /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
