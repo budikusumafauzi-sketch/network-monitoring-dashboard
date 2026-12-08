@@ -278,7 +278,7 @@ jobs:
         run: docker build -t noc-web:ci -f frontend/Dockerfile .
 
       - name: Trivy scan — backend image (fixable HIGH/CRITICAL block)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: noc-backend:ci
           format: table
@@ -287,7 +287,7 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Trivy scan — web image (fixable HIGH/CRITICAL block)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: noc-web:ci
           format: table
