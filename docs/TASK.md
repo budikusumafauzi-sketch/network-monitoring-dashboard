@@ -104,7 +104,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: duplicate `jobId` ignored; failed job retried with jitter and finally recorded; worker shutdown waits for jobs.
   Verify: integration tests.
 
-- [ ] **T-016 Socket.IO gateway** · M · deps T-011, T-015
+- [x] **T-016 Socket.IO gateway** · M · deps T-011, T-015 — *Evidence (2026-12-08): added `src/realtime/socket.js` (`socket.io@4.8.4` + `@socket.io/redis-adapter@8.3.0`, MIT; WS-only, `auth.token` handshake verification, Zod inbound payload validation, room authorization <=20 rooms, 20 ev/s token bucket, bounded 5,000-item coalescing batch buffer, `v1:rtt.ping`, `v1:auth.refresh`, `v1:config.revision`, `v1:health.status`), wired into `server.js`. `socket.test.js` 3/3 passed (unauth & `?token` rejected, 2-server cross-replica delivery via Redis adapter, flood/backpressure bounded, bad refresh disconnects); lint clean.*
   Refs: R-API-05, R-REL-12, ARCH §6.2, P-11.
   Do: `realtime/socket.js`: auth handshake, room authorization, batching, Redis adapter, `v1:rtt.ping`, `v1:config.revision`, health events; limits.
   AC: unauthenticated connect rejected; cross-replica delivery works; flood test bounded.

@@ -29,6 +29,7 @@
   "keywords": [],
   "author": "",
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
     "bcrypt": "^5.1.1",
     "bullmq": "^6.7.13",
     "cookie-parser": "^1.4.7",
@@ -47,6 +48,7 @@
     "pino-http": "^9.0.0",
     "rate-limit-redis": "^6.0.2",
     "sequelize": "^6.37.1",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -56,6 +58,7 @@
     "pino-pretty": "^10.3.1",
     "prettier": "^3.10.2",
     "sequelize-cli": "^6.6.2",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2",
     "vitest": "2.1.9"
   }
