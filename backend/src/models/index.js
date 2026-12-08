@@ -53,6 +53,16 @@ function initModels(sequelize) {
     as: 'authorizer',
     onDelete: 'RESTRICT',
   });
+  MonitoredSubnet.belongsTo(CredentialProfile, {
+    foreignKey: 'credential_profile_id',
+    as: 'credentialProfile',
+    onDelete: 'SET NULL',
+  });
+  CredentialProfile.hasMany(MonitoredSubnet, {
+    foreignKey: 'credential_profile_id',
+    as: 'subnets',
+    onDelete: 'SET NULL',
+  });
 
   User.hasMany(CredentialProfile, {
     foreignKey: 'created_by',
@@ -319,7 +329,9 @@ function serializeSubnet(row) {
     authorized_by: s.authorized_by,
     authorized_at: s.authorized_at ? new Date(s.authorized_at).toISOString() : null,
     authorization_note: s.authorization_note ?? null,
+    credential_profile_id: s.credential_profile_id ?? null,
     last_scan_at: s.last_scan_at ? new Date(s.last_scan_at).toISOString() : null,
+    last_sweep_summary: s.last_sweep_summary ?? null,
     created_at: s.created_at ? new Date(s.created_at).toISOString() : null,
     updated_at: s.updated_at ? new Date(s.updated_at).toISOString() : null,
   };

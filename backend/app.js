@@ -21,6 +21,7 @@ const { createMonitoringRouter } = require('./src/routes/monitoring');
 const { createAlertsRouters } = require('./src/routes/alerts');
 const { createLogsRouter } = require('./src/routes/logs');
 const { createTopologyRouter } = require('./src/routes/topology');
+const { enqueueSubnetSweep } = require('./src/services/discovery');
 
 /**
  * Construct the hardened Express application with injected runtime dependencies.
@@ -90,9 +91,13 @@ function createApp(deps) {
     models,
     env,
     redis,
+    queues: deps.queues,
     authenticate: authMw,
     limiters,
-    onSubnetEnabled: deps.onSubnetEnabled,
+    onSubnetEnabled:
+      deps.onSubnetEnabled ||
+      ((subnetId, reason) =>
+        enqueueSubnetSweep({ queues: deps.queues, env, subnetId, reason }).catch(() => {})),
   });
   app.use('/api/v1/devices', devicesRouter);
   app.use('/api/v1/subnets', subnetsRouter);

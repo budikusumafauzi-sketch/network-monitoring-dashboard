@@ -92,8 +92,16 @@ function defineInventoryModels(sequelize) {
         type: DataTypes.STRING(255),
         allowNull: true,
       },
+      credential_profile_id: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
       last_scan_at: {
         type: DataTypes.DATE(3),
+        allowNull: true,
+      },
+      last_sweep_summary: {
+        type: DataTypes.JSON,
         allowNull: true,
       },
       created_at: {

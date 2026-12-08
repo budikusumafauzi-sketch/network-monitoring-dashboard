@@ -23,6 +23,10 @@ const {
   createCredentialSchema,
   updateCredentialSchema,
 } = require('../services/inventory');
+const {
+  checkSubnetSweepEligibility,
+  enqueueSubnetSweep,
+} = require('../services/discovery');
 const { createInventoryController } = require('../controllers/inventory');
 
 const CHIPS = ['all', 'router', 'routers', 'switch', 'switches', 'server', 'servers', 'access_point', 'access_points', 'up', 'down', 'warning', 'critical'];
@@ -115,6 +119,51 @@ function createInventoryRouters(deps) {
   subnetsRouter.post('/', authorize('subnets:write'), idemSubnets, validateBody(createSubnetSchema), ctrl.createSubnet);
   subnetsRouter.patch('/:id', authorize('subnets:write'), idParam('id'), checkRequest, validateBody(updateSubnetSchema), ctrl.updateSubnet);
   subnetsRouter.delete('/:id', authorize('subnets:write'), idParam('id'), checkRequest, ctrl.deleteSubnet);
+  subnetsRouter.post(
+    '/:id/discover',
+    authorize('discovery:run'),
+    idParam('id'),
+    checkRequest,
+    async (req, res, next) => {
+      try {
+        const subId = Number(req.params.id);
+        const row = await deps.models.MonitoredSubnet.findByPk(subId, { raw: true });
+        if (!row) {
+          return res.status(404).json({ code: 'NOT_FOUND', message: `Subnet ${subId} not found`, request_id: req.id });
+        }
+        const elig = checkSubnetSweepEligibility(row);
+        if (!elig.allowed) {
+          return res.status(409).json({
+            code: 'SUBNET_NOT_ELIGIBLE',
+            message: `Subnet ${row.cidr} is not eligible for discovery sweep (${elig.reason})`,
+            reason: elig.reason,
+            request_id: req.id,
+          });
+        }
+        if (deps.env.DATA_MODE === 'demo') {
+          return res.status(202).json({
+            success: true,
+            mode: 'demo',
+            simulated: true,
+            queued: false,
+            subnet_id: subId,
+            message: 'DEMO mode active: live subnet discovery sweeps are disabled (R-DATA-04).',
+          });
+        }
+        const key = String(req.headers['idempotency-key'] || `now-${Date.now()}`);
+        const out = await enqueueSubnetSweep({
+          queues: deps.queues,
+          env: deps.env,
+          subnetId: subId,
+          reason: 'manual',
+          key,
+        });
+        return res.status(202).json({ success: true, mode: 'live', simulated: false, ...out });
+      } catch (err) {
+        return next(err);
+      }
+    }
+  );
 
   const groupsRouter = express.Router();
   groupsRouter.use(deps.authenticate, authLim);

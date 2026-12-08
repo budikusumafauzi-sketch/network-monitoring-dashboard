@@ -217,6 +217,10 @@ const WRITABLE_SETTINGS_SPEC = Object.freeze({
     default: 60,
     schema: z.number().int().min(30).max(86400),
   },
+  'discovery.subnet_sweep_interval_min': {
+    default: 60,
+    schema: z.number().int().min(5).max(1440),
+  },
   'retention.hot_days': {
     default: 90,
     schema: z.number().int().min(7).max(365),

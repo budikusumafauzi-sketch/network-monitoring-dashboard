@@ -36,6 +36,12 @@ const { runRollupCycle } = require('./src/services/aggregation');
 const { ingestSyslogBatch } = require('./src/collectors/syslog');
 const { ingestFlowBatch } = require('./src/collectors/decoders');
 const { runTopologyDiscovery } = require('./src/services/topology');
+const {
+  sweepSubnet,
+  fanOutSubnetSweeps,
+  registerUnknownNeighborIfAuthorized,
+  readSubnetSweepIntervalMin,
+} = require('./src/services/discovery');
 const { recordEventLog, installApplicationLogSink } = require('./src/services/logs');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
@@ -199,6 +205,14 @@ async function startWorker() {
       'snmp-probe-fanout',
       { every: snmpCfg.probeIntervalSec * 1000 },
       { name: 'fanout', data: { pollClass: 'probe', intervalSec: snmpCfg.probeIntervalSec } }
+    );
+    const sweepMin = await readSubnetSweepIntervalMin(models);
+    await upsertScheduler(
+      queues.get('discovery'),
+      env.DATA_MODE,
+      'subnet-sweep-fanout',
+      { every: sweepMin * 60 * 1000 },
+      { name: 'subnet-sweep-fanout', data: { intervalMin: sweepMin } }
     );
   }
 
@@ -418,7 +432,27 @@ async function startWorker() {
       'discovery',
       async (job) => {
         if (job.name === 'topology-discovery') {
-          return runTopologyDiscovery({ models, redis: stateRedis, env, instanceId });
+          return runTopologyDiscovery({
+            models,
+            redis: stateRedis,
+            env,
+            instanceId,
+            onUnknownNeighbor: (item) =>
+              registerUnknownNeighborIfAuthorized({ models, redis: stateRedis, env }, item),
+          });
+        }
+        if (job.name === 'subnet-sweep-fanout') {
+          const intervalMin = await readSubnetSweepIntervalMin(models);
+          return fanOutSubnetSweeps({ models, queues, env, intervalMin });
+        }
+        if (job.name === 'subnet-sweep' && job.data?.subnetId) {
+          return sweepSubnet({
+            models,
+            redis: stateRedis,
+            env,
+            subnetId: Number(job.data.subnetId),
+            instanceId,
+          });
         }
         return { skipped: true };
       },
