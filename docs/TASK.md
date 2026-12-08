@@ -38,7 +38,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: invalid/missing env → process exits with a clear list; tests cover guard; `.env.example` contains no real secret.
   Verify: unit tests + run server with a bad env.
 
-- [ ] **T-005 Logging** · S · deps T-004
+- [x] **T-005 Logging** · S · deps T-004 — *Evidence (2026-12-08): `backend/src/utils/logger.js` emits Pino JSON (`time,level,msg,mode,service,trace_id,req_id`), pretty only in TTY `development`, redacts auth/password/token/`*_enc`/webhook/key, wired `pino-http@9.0.0` with `X-Request-Id`, removed `console.*` and enabled ESLint `no-console: error`. `npm test` 17/17 passed, `npm run lint` clean.*
   Refs: D-09, R-OBS-01, R-CODE-14.
   Do: Pino JSON to stdout, pretty only when `NODE_ENV=development`; redaction paths (`authorization`, `password`, `token`, `*_enc`, `key`); `pino-http` with `X-Request-Id`; replace all `console.log`.
   AC: no `console.log` in `src`; test proves redaction; fields `time, level, msg, req_id, mode, service` present.

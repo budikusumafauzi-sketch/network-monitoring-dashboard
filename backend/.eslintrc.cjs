@@ -17,7 +17,7 @@ module.exports = {
       'error',
       { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
     ],
-    'no-console': 'off', // Raised to 'error' in T-005 after Pino replaces legacy console.* calls
+    'no-console': 'error',
     eqeqeq: ['error', 'always'],
     'no-var': 'error',
     'prefer-const': 'error',

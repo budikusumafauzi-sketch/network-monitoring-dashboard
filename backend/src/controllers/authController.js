@@ -43,8 +43,7 @@ const registerUser = async (req, res) => {
       token,
     });
   } catch (error) {
-    console.error(error);
-    log.error("Error registering user:", error.message);
+    log.error({ err: error }, "Error registering user");
     res.status(500).json({ message: error.message });
   }
 };

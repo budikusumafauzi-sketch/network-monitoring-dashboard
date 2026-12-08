@@ -6,12 +6,14 @@ const authRoutes = require("./src/routes/authRoutes");
 const deviceRoutes = require("./src/routes/deviceRoutes");
 const alertRoutes = require("./src/routes/alertRoutes");
 const monitoringRoutes = require("./src/routes/monitoringRoutes");
+const { logger, createHttpLogger } = require("./src/utils/logger");
 
 dotenv.config();
 
 const app = express();
 
 // Middleware
+app.use(createHttpLogger(logger));
 app.use(cors());
 app.use(express.json());
 
