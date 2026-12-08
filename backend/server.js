@@ -10,6 +10,7 @@ const { createLogger } = require('./src/utils/logger');
 const { getSequelize, closeSequelize } = require('./src/config/database');
 const { getRedis, createRedisClient, closeRedis, modeKey } = require('./src/config/redis');
 const { getModels } = require('./src/models');
+const { createQueueRegistry } = require('./src/queue/queues');
 const { createRealtime } = require('./src/realtime/socket');
 const { installShutdown } = require('./src/platform/health');
 const { createApp } = require('./app');
@@ -34,6 +35,8 @@ async function start() {
   }
 
   const redis = getRedis(env);
+  const bullConn = createRedisClient(env, { forBullMq: true, role: 'api-bullmq' });
+  const queues = createQueueRegistry({ env, connection: bullConn });
   const redisPub = createRedisClient(env, { role: 'sio-pub' });
   const redisSub = createRedisClient(env, { role: 'sio-sub' });
   const configSub = createRedisClient(env, { role: 'api-config-sub' });
@@ -45,7 +48,9 @@ async function start() {
     env,
     models,
     redis,
+    queues,
     log,
+    checkQueue: () => queues.pingQueues(),
     getRealtime: () => realtime,
     getRealtimeState: () => (realtime ? realtime.getState() : { ok: false, connections: 0 }),
   });
@@ -65,16 +70,25 @@ async function start() {
     flushMs: env.WS_FLUSH_MS,
   });
 
-  // React to settings revision events published from any replica (e.g. update flushMs & notify clients)
+  // React to settings revision & worker realtime pub/sub broadcasts across replicas
   const configChannel = modeKey(env.DATA_MODE, 'config');
-  await configSub.subscribe(configChannel).catch((err) => {
-    log.warn({ err: err.message }, 'Failed to subscribe to config pub/sub channel');
+  const realtimeChannel = modeKey(env.DATA_MODE, 'realtime');
+  await configSub.subscribe(configChannel, realtimeChannel).catch((err) => {
+    log.warn({ err: err.message }, 'Failed to subscribe to pub/sub channels');
   });
   configSub.on('message', (channel, message) => {
-    if (channel !== configChannel || !realtime) return;
+    if (!realtime) return;
     try {
       const payload = JSON.parse(message);
-      if (payload.flush_ms) realtime.setFlushInterval(payload.flush_ms);
+      if (channel === configChannel) {
+        if (payload.flush_ms) realtime.setFlushInterval(payload.flush_ms);
+      } else if (channel === realtimeChannel && payload && payload.event) {
+        const rooms = Array.isArray(payload.rooms) ? payload.rooms : ['page:overview'];
+        const key = String(payload.coalesceKey || payload.event);
+        for (const room of rooms) {
+          realtime.emitBatched(room, payload.event, key, payload.payload);
+        }
+      }
     } catch (_err) {
       // ignore malformed pub/sub message
     }
@@ -83,13 +97,15 @@ async function start() {
   installShutdown({
     server,
     io: realtime,
+    queues: queues.list(),
     onBeforeClose: [
       async () => {
-        await configSub.unsubscribe(configChannel).catch(() => {});
+        await configSub.unsubscribe(configChannel, realtimeChannel).catch(() => {});
       },
+      () => queues.closeAll(),
     ],
     sequelize: { close: closeSequelize },
-    redisClients: [configSub, redisSub, redisPub, { quit: closeRedis }],
+    redisClients: [configSub, redisSub, redisPub, bullConn, { quit: closeRedis }],
     log,
     graceMs: 25000,
   });

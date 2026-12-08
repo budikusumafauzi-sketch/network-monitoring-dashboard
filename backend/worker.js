@@ -11,7 +11,17 @@ const { getSequelize, closeSequelize } = require('./src/config/database');
 const { createRedisClient, modeKey } = require('./src/config/redis');
 const { getModels } = require('./src/models');
 const { createQueueRegistry } = require('./src/queue/queues');
+const { createWorker } = require('./src/queue/workers');
+const { upsertScheduler } = require('./src/queue/schedulers');
 const { createOutboxDispatcher } = require('./src/queue/outbox');
+const {
+  probeIcmp,
+  applyIcmpResult,
+  fanOutIcmpCycle,
+  recordCollectorHeartbeat,
+  readIcmpSettings,
+  getIcmpStats,
+} = require('./src/collectors/icmp');
 const { installShutdown } = require('./src/platform/health');
 
 async function startWorker() {
@@ -80,6 +90,7 @@ async function startWorker() {
       const payload = JSON.parse(message);
       if (Number.isFinite(Number(payload.revision))) {
         currentRevision = Number(payload.revision);
+        await syncSchedulers().catch((e) => log.warn({ err: e.message }, 'Scheduler resync failed'));
         await writeHeartbeat();
         log.info({ revision: currentRevision }, 'Worker applied new config revision');
       }
@@ -98,9 +109,88 @@ async function startWorker() {
   const outbox = createOutboxDispatcher({ sequelize, log, pollMs: 1000 });
   outbox.start();
 
-  // Real collectors & pollers stay disabled in DEMO mode (R-DATA-04); P1 registers workers here.
+  // Real collectors & pollers stay disabled in DEMO mode (R-DATA-04); started automatically in LIVE (fixes D-03).
   /** @type {import('bullmq').Worker[]} */
   const workers = [];
+  let icmpCfg = await readIcmpSettings(models);
+
+  async function syncSchedulers() {
+    icmpCfg = await readIcmpSettings(models);
+    if (env.DATA_MODE !== 'live') return;
+    const icmpQueue = queues.get('icmp-probe');
+    await upsertScheduler(
+      icmpQueue,
+      env.DATA_MODE,
+      'icmp-fanout',
+      { every: icmpCfg.intervalSec * 1000 },
+      { name: 'fanout', data: { intervalSec: icmpCfg.intervalSec } }
+    );
+  }
+
+  if (env.DATA_MODE === 'live') {
+    const icmpQueue = queues.get('icmp-probe');
+    const icmpWorker = createWorker(
+      'icmp-probe',
+      async (job) => {
+        if (job.name === 'fanout') {
+          const out = await fanOutIcmpCycle({
+            models,
+            queue: icmpQueue,
+            intervalSec: icmpCfg.intervalSec,
+            probes: icmpCfg.probes,
+          });
+          await recordCollectorHeartbeat({
+            models,
+            collectorType: 'icmp',
+            instanceId,
+            status: 'running',
+            stats: { ...getIcmpStats(), last_queued: out.queued, bucket: out.bucket },
+          }).catch(() => {});
+          return out;
+        }
+        const dev = await models.Device.findByPk(job.data.deviceId, {
+          attributes: ['id', 'name', 'ip_address', 'is_monitored', 'icmp_enabled'],
+          raw: true,
+        });
+        if (!dev || !dev.is_monitored || !dev.icmp_enabled) return { skipped: true };
+        const probe = await probeIcmp(dev.ip_address, {
+          probes: job.data.probes || icmpCfg.probes,
+          timeoutSec: Math.max(1, Math.round(env.ICMP_TIMEOUT_MS / 1000)),
+          now: job.data.bucketTs ? new Date(job.data.bucketTs) : new Date(),
+        });
+        const res = await applyIcmpResult({
+          models,
+          redis: stateRedis,
+          env,
+          device: dev,
+          probe,
+          sensitivity: icmpCfg.sensitivity,
+          collectorId: instanceId,
+        });
+        await recordCollectorHeartbeat({
+          models,
+          collectorType: 'icmp',
+          instanceId,
+          status: 'running',
+          lastDataAt: new Date(),
+          stats: getIcmpStats(),
+        }).catch(() => {});
+        return res;
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(icmpWorker);
+    await syncSchedulers();
+    await recordCollectorHeartbeat({
+      models,
+      collectorType: 'icmp',
+      instanceId,
+      status: 'running',
+      config: { interval_sec: icmpCfg.intervalSec, probes: icmpCfg.probes },
+      stats: getIcmpStats(),
+    }).catch(() => {});
+    log.info({ intervalSec: icmpCfg.intervalSec, probes: icmpCfg.probes }, 'LIVE ICMP scheduler & worker started');
+  }
 
   installShutdown({
     workers,

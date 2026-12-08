@@ -17,6 +17,7 @@ const { createAuthRouter } = require('./src/routes/auth');
 const { createSystemRouter } = require('./src/routes/system');
 const { createSettingsRouter } = require('./src/routes/settings');
 const { createInventoryRouters } = require('./src/routes/inventory');
+const { createMonitoringRouter } = require('./src/routes/monitoring');
 
 /**
  * Construct the hardened Express application with injected runtime dependencies.
@@ -94,6 +95,19 @@ function createApp(deps) {
   app.use('/api/v1/subnets', subnetsRouter);
   app.use('/api/v1/credentials', credentialsRouter);
   app.use('/api/v1/groups', groupsRouter);
+
+  // Monitoring operations (`POST /api/v1/monitoring/poll-now`, `GET /collectors`, T-102)
+  app.use(
+    '/api/v1/monitoring',
+    createMonitoringRouter({
+      models,
+      env,
+      redis,
+      queues: deps.queues,
+      authenticate: authMw,
+      limiters,
+    })
+  );
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {

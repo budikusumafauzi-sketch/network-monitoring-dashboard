@@ -184,7 +184,67 @@ function defineTelemetryModels(sequelize) {
     }
   );
 
-  return { DeviceState, DeviceInterface };
+  const MonitoringCheck = sequelize.define(
+    'MonitoringCheck',
+    {
+      id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
+      device_id: { type: DataTypes.INTEGER, allowNull: false },
+      check_type: { type: DataTypes.ENUM('icmp', 'snmp', 'tcp'), allowNull: false, defaultValue: 'icmp' },
+      status: { type: DataTypes.ENUM('up', 'down', 'error'), allowNull: false },
+      latency_ms: { type: DataTypes.FLOAT, allowNull: true },
+      jitter_ms: { type: DataTypes.FLOAT, allowNull: true },
+      packet_loss_pct: { type: DataTypes.FLOAT, allowNull: true },
+      probes_sent: { type: DataTypes.TINYINT.UNSIGNED, allowNull: false, defaultValue: 3 },
+      probes_lost: { type: DataTypes.TINYINT.UNSIGNED, allowNull: false, defaultValue: 0 },
+      error_code: { type: DataTypes.STRING(32), allowNull: true },
+      collected_at: { type: DataTypes.DATE(3), allowNull: false },
+      ingested_at: { type: DataTypes.DATE(3), allowNull: false },
+      collector_id: { type: DataTypes.STRING(64), allowNull: false, defaultValue: 'worker' },
+      data_source: { type: DataTypes.ENUM(...DATA_SOURCE_VALUES), allowNull: false, defaultValue: 'icmp' },
+    },
+    { tableName: 'MonitoringChecks', timestamps: false, underscored: true }
+  );
+
+  const DeviceMetric = sequelize.define(
+    'DeviceMetric',
+    {
+      id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
+      device_id: { type: DataTypes.INTEGER, allowNull: false },
+      metric: { type: DataTypes.STRING(32), allowNull: false },
+      value: { type: DataTypes.DOUBLE, allowNull: false },
+      unit: { type: DataTypes.STRING(16), allowNull: false },
+      collected_at: { type: DataTypes.DATE(3), allowNull: false },
+      data_source: { type: DataTypes.ENUM(...DATA_SOURCE_VALUES), allowNull: false, defaultValue: 'snmp' },
+    },
+    { tableName: 'DeviceMetrics', timestamps: false, underscored: true }
+  );
+
+  const InterfaceMetric = sequelize.define(
+    'InterfaceMetric',
+    {
+      id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
+      interface_id: { type: DataTypes.INTEGER, allowNull: false },
+      in_bps: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      out_bps: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+      in_pps: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      out_pps: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      in_errors: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      out_errors: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      in_discards: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      out_discards: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      oper_status: {
+        type: DataTypes.ENUM('up', 'down', 'testing', 'unknown'),
+        allowNull: false,
+        defaultValue: 'unknown',
+      },
+      interval_ms: { type: DataTypes.INTEGER, allowNull: false },
+      collected_at: { type: DataTypes.DATE(3), allowNull: false },
+      data_source: { type: DataTypes.ENUM(...DATA_SOURCE_VALUES), allowNull: false, defaultValue: 'snmp' },
+    },
+    { tableName: 'InterfaceMetrics', timestamps: false, underscored: true }
+  );
+
+  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric };
 }
 
 module.exports = { defineTelemetryModels, DATA_SOURCE_VALUES };

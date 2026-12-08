@@ -27,7 +27,7 @@ function initModels(sequelize) {
   const { User, RefreshToken, AuditLog } = auth;
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
-  const { DeviceState, DeviceInterface } = telemetry;
+  const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric } = telemetry;
 
   // Auth & audit associations
   User.hasMany(RefreshToken, { foreignKey: 'user_id', as: 'refreshTokens', onDelete: 'CASCADE' });
@@ -105,6 +105,15 @@ function initModels(sequelize) {
   Device.hasMany(DeviceInterface, { foreignKey: 'device_id', as: 'interfaces', onDelete: 'CASCADE' });
   DeviceInterface.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'CASCADE' });
 
+  Device.hasMany(MonitoringCheck, { foreignKey: 'device_id', as: 'checks', onDelete: 'CASCADE' });
+  MonitoringCheck.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'CASCADE' });
+
+  Device.hasMany(DeviceMetric, { foreignKey: 'device_id', as: 'metrics', onDelete: 'CASCADE' });
+  DeviceMetric.belongsTo(Device, { foreignKey: 'device_id', as: 'device', onDelete: 'CASCADE' });
+
+  DeviceInterface.hasMany(InterfaceMetric, { foreignKey: 'interface_id', as: 'metrics', onDelete: 'CASCADE' });
+  InterfaceMetric.belongsTo(DeviceInterface, { foreignKey: 'interface_id', as: 'interface', onDelete: 'CASCADE' });
+
   const models = {
     sequelize,
     User,
@@ -116,6 +125,9 @@ function initModels(sequelize) {
     Device,
     DeviceState,
     DeviceInterface,
+    MonitoringCheck,
+    DeviceMetric,
+    InterfaceMetric,
     SystemSetting,
     NotificationChannel,
     CollectorSource,
