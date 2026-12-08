@@ -4,10 +4,12 @@
 const crypto = require('crypto');
 const express = require('express');
 const { z } = require('zod');
+const { query } = require('express-validator');
 const { authorize } = require('../middleware/auth');
 const { idempotency } = require('../middleware/security');
-const { validateBody } = require('../middleware/validate');
+const { validateBody, checkRequest } = require('../middleware/validate');
 const { jobIds } = require('../queue/queues');
+const { getBandwidthSeries, computeCurrentNetworkHealth } = require('../services/aggregation');
 
 const pollNowSchema = z
   .object({
@@ -32,6 +34,44 @@ function createMonitoringRouter(deps) {
   const idemPoll = redis ? idempotency(redis, env.DATA_MODE, { scope: 'monitoring:poll-now' }) : noop;
 
   router.use(deps.authenticate, authLim);
+
+  router.get(
+    '/bandwidth',
+    authorize('view'),
+    [
+      query('range').optional().isIn(['1h', '6h', '24h', '7d', '30d']),
+      query('interface_id').optional().isInt({ min: 1 }).toInt(),
+    ],
+    checkRequest,
+    async (req, res, next) => {
+      try {
+        const range = typeof req.query.range === 'string' ? req.query.range : '1h';
+        const interfaceId = req.query.interface_id ? Number(req.query.interface_id) : null;
+        const data = await getBandwidthSeries({
+          sequelize: models.sequelize,
+          models,
+          env,
+          interfaceId,
+          range,
+        });
+        res.json(data);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.get('/health-metrics', authorize('view'), async (_req, res, next) => {
+    try {
+      const snap = await computeCurrentNetworkHealth({ sequelize: models.sequelize, models, env });
+      res.json({
+        meta: { data_mode: env.DATA_MODE, as_of: snap.as_of, freshness: snap.freshness, source: 'mysql' },
+        ...snap,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/collectors', authorize('view'), async (_req, res, next) => {
     try {

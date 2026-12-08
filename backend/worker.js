@@ -32,6 +32,7 @@ const {
   getSnmpStats,
 } = require('./src/collectors/snmp');
 const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
+const { runRollupCycle } = require('./src/services/aggregation');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
@@ -347,6 +348,21 @@ async function startWorker() {
     );
     workers.push(alertEvalWorker);
     await upsertScheduler(alertEvalQueue, env.DATA_MODE, 'sla-sweep', { every: 60000 }, { name: 'sla-sweep', data: {} });
+
+    const aggregateQueue = queues.get('aggregate');
+    const aggregateWorker = createWorker(
+      'aggregate',
+      async (job) => {
+        const resolution = ['1m', '5m', '1h', '1d'].includes(job.data?.resolution) ? job.data.resolution : '1m';
+        return runRollupCycle({ sequelize, models, resolution });
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(aggregateWorker);
+    await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1m', { every: 60000 }, { name: 'rollup', data: { resolution: '1m' } });
+    await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-5m', { every: 300000 }, { name: 'rollup', data: { resolution: '5m' } });
+    await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1h', { every: 900000 }, { name: 'rollup', data: { resolution: '1h' } });
+    await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1d', { every: 3600000 }, { name: 'rollup', data: { resolution: '1d' } });
 
     await syncSchedulers();
     await recordCollectorHeartbeat({

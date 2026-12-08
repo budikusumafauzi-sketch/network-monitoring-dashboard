@@ -29,7 +29,7 @@ function initModels(sequelize) {
   const { User, RefreshToken, AuditLog } = auth;
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
-  const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric } = telemetry;
+  const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup } = telemetry;
   const { AlertRule, Alert, AlertEvent, OutboxEvent } = events;
 
   // Auth & audit associations
@@ -153,6 +153,7 @@ function initModels(sequelize) {
     MonitoringCheck,
     DeviceMetric,
     InterfaceMetric,
+    MetricRollup,
     AlertRule,
     Alert,
     AlertEvent,

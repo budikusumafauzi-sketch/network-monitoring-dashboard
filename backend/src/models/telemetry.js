@@ -244,7 +244,30 @@ function defineTelemetryModels(sequelize) {
     { tableName: 'InterfaceMetrics', timestamps: false, underscored: true }
   );
 
-  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric };
+  const MetricRollup = sequelize.define(
+    'MetricRollup',
+    {
+      id: { type: DataTypes.BIGINT.UNSIGNED, autoIncrement: true, primaryKey: true },
+      scope: {
+        type: DataTypes.ENUM('network', 'device', 'interface', 'link', 'events', 'alerts'),
+        allowNull: false,
+      },
+      scope_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      metric: { type: DataTypes.STRING(48), allowNull: false },
+      resolution: { type: DataTypes.ENUM('1m', '5m', '1h', '1d'), allowNull: false },
+      bucket_start: { type: DataTypes.DATE, allowNull: false },
+      avg: { type: DataTypes.DOUBLE, allowNull: false },
+      min: { type: DataTypes.DOUBLE, allowNull: false },
+      max: { type: DataTypes.DOUBLE, allowNull: false },
+      p95: { type: DataTypes.DOUBLE, allowNull: true },
+      sum: { type: DataTypes.DOUBLE, allowNull: false },
+      count: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
+      updated_at: { type: DataTypes.DATE(3), allowNull: false, defaultValue: DataTypes.NOW },
+    },
+    { tableName: 'MetricRollups', timestamps: false, underscored: true }
+  );
+
+  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup };
 }
 
 module.exports = { defineTelemetryModels, DATA_SOURCE_VALUES };

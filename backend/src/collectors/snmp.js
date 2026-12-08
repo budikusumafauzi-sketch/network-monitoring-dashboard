@@ -1420,10 +1420,10 @@ async function fanOutSnmpCycle({ models, queue, pollClass, intervalSec, nowMs = 
  */
 async function readSnmpSettings(models) {
   const rows = await models.SystemSetting.findAll({
-    where: { key: ['polling.interval_sec', 'polling.snmp_normal_interval_sec', 'discovery.protocols'] },
+    where: { setting_key: ['polling.interval_sec', 'polling.snmp_normal_interval_sec', 'discovery.protocols'] },
     raw: true,
   });
-  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  const map = Object.fromEntries(rows.map((r) => [r.setting_key, r.value]));
   const fastIntervalSec = Math.max(5, Number(map['polling.interval_sec']) || 5);
   const normalIntervalSec = Math.max(30, Number(map['polling.snmp_normal_interval_sec']) || 60);
   const enabled = map['discovery.protocols'] ? map['discovery.protocols'].snmpv3 !== false : true;
