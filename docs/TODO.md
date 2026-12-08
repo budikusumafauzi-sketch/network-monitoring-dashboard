@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 5 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 6 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-006` · Last session: 2026-12-08 · Last commit: `T-005` · Mode under test: DEMO
+Current task: `T-006` · Last session: 2026-12-08 · Last commit: `T-009` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -71,6 +71,8 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-001 | Host Node.js is `v24.19.0` (npm `11.17.0`); `.nvmrc` set to `22` and Docker images use `node:22-alpine` (`engines.node: ">=22.15.0"`) | Satisfies Node 22 LTS baseline and OpenTelemetry ≥22.15 while permitting host verification on Node 24 | ADR-11, R-INF-02, R-GOV-02 | applied |
 | 2026-12-08 | T-002 | Secret rotation & git hygiene: previously committed `backend/.env` values (`JWT_SECRET`, empty `DB_PASSWORD`, `DB_USER=root`) treated as leaked and removed from HEAD; fresh secrets will be generated via `scripts/gen-secrets.sh` (T-004); git history NOT rewritten (`.git` = 26.17 MB) | Follows OQ-19 / R-SEC-28 without destructive history rewrite | R-SEC-07, R-SEC-28, OQ-19 | applied |
 | 2026-12-08 | T-003 | Pin `vitest@2.1.9` (`globals: true` in `backend/vitest.config.mjs` for CJS `require()` tests), `eslint@8.57.1` (retained major), `prettier@3.10.2`, `supertest@7.3.2`, `jsdom@25.0.1` | Latest `vitest@5.1.2` requires `vite >=6.4`, incompatible with retained `vite@5` (R-GOV-05); all MIT licensed | R-GOV-05, R-GOV-07, R-TEST-01, OQ-20 | applied |
+| 2026-12-08 | T-009 | Bind local dev Redis test container `noc-dev-redis` to `127.0.0.1:6380` in git-ignored `.env` (port `6379` held by unrelated `sentinel-redis`); Compose internal Redis port remains `6379` | Avoids modifying unrelated host containers while preserving fixed Compose ports | R-INF-12, R-GOV-02 | applied |
+| 2026-12-08 | T-009 | Use explicit `modeKey(mode, ...)` prefix helper instead of ioredis global `keyPrefix` | Keeps one connection config compatible with BullMQ (which forbids `keyPrefix`) and `rate-limit-redis` | R-DATA-02, R-REL-04, ARCH §6.1 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 

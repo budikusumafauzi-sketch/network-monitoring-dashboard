@@ -62,7 +62,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: association tests pass; no model exposes `password_hash`/`*_enc` via default `toJSON`.
   Verify: Vitest.
 
-- [ ] **T-009 Redis module and cache helper** · S · deps T-004
+- [x] **T-009 Redis module and cache helper** · S · deps T-004 — *Evidence (2026-12-08): `backend/src/config/redis.js` (`ioredis@5.11.1` MIT, DB 0/1 mode isolation, `modeKey()`, jittered reconnect backoff, `pingRedis`, `getRedisMemory`, Lua-locked `cached()` stampede guard + graceful degradation). `redis.test.js` 5/5 passed (100 concurrent `cached()` -> 1 loader call); `docker restart noc-dev-redis` -> `after_restart: PONG reconnected=true` (delay 148ms); lint clean.*
   Refs: ARCH §6.1, P-12, R-REL-16.
   Do: `config/redis.js` (mode DB index, key prefix builder, backoff reconnect, ping); cache helper with stampede lock; `.env` wiring.
   AC: 100 concurrent `cached()` calls → one loader execution; reconnect after Redis restart.
