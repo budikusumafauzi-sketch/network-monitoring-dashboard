@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 18 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 19 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-019` · Last session: 2026-12-08 · Last commit: `T-018` · Mode under test: DEMO
+Current task: `T-020` · Last session: 2026-12-08 · Last commit: `T-019` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -92,7 +92,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-12 | no migrations/pool; root DB user, empty password | T-006 | fixed (T-006) |
 | D-13 | in-memory `Map` for status | T-102 | open |
 | D-14 | device FK cascades from users; per-user scoping | T-007, T-101 | partial (T-007 changed FK to `created_by SET NULL`; org-wide scoping in T-101) |
-| D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | open |
+| D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | fixed (T-002 duplicates removed; T-019 TS router/shell + in-memory auth, 0 storage hits) |
 | D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | partial (T-003 fixed deps + Vitest; CI lockfile step in T-021) |
 | D-17 | README claims features that do not run | T-904 | open |
 | D-18 | raw `error.message` returned to clients | T-012 | fixed (T-012) |

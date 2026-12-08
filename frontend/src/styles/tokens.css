@@ -1,0 +1,91 @@
+/* Design tokens sampled from docs/DESIGN.md §2 (re-sampled against DESIGN MASTER in T-118) */
+:root,
+[data-theme='dark'] {
+  --bg-app: #0c1322;
+  --bg-sidebar: #070e1d;
+  --bg-topbar: #080f1e;
+  --bg-card: #171d2d;
+  --bg-inset: #0d1423;
+  --bg-row: #121829;
+  --bg-raised: #191f2f;
+  --bg-selected: #252b3b;
+  --bg-active: #2e3545;
+
+  --border-subtle: #232a3a;
+  --border-strong: #323c52;
+
+  --accent: #00e5ff;
+  --accent-soft: #a2eeff;
+  --accent-tint: #c3f5ff;
+  --accent-up-bg: #124052;
+  --accent-glow: 0 0 12px rgba(0, 229, 255, 0.35);
+
+  --sev-critical: #ffb4ab;
+  --sev-critical-bg: #93000a;
+  --sev-critical-tint: #2f1726;
+  --sev-critical-glow: 0 0 12px rgba(255, 180, 171, 0.28);
+  --sev-warning: #a2eeff;
+  --sev-info: #bdd0ff;
+
+  --status-amber: #fbbf24;
+  --status-amber-bg: rgba(251, 191, 36, 0.14);
+  --status-live: #34d399;
+  --status-live-bg: rgba(52, 211, 153, 0.14);
+
+  --text-primary: #dce2f8;
+  --text-muted: #849396;
+  --text-on-accent: #0c1322;
+  --link-blue: #2f6bff;
+
+  --font-sans: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  --sidebar-width: 100px;
+  --topbar-height: 70px;
+  --page-padding: 24px;
+  --grid-gap: 24px;
+  --tile-gap: 16px;
+  --radius-card: 12px;
+  --radius-tile: 8px;
+  --radius-chip: 6px;
+  --radius-pill: 999px;
+}
+
+/* Derived light theme profile (Settings -> Interface Visual Profile, ST-06) */
+[data-theme='light'] {
+  --bg-app: #f0f4fa;
+  --bg-sidebar: #e3e9f4;
+  --bg-topbar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-inset: #e8eef7;
+  --bg-row: #f6f9fd;
+  --bg-raised: #eef3fa;
+  --bg-selected: #dbe8f8;
+  --bg-active: #cde3f7;
+
+  --border-subtle: #cbd5e1;
+  --border-strong: #94a3b8;
+
+  --accent: #007c91;
+  --accent-soft: #0097a7;
+  --accent-tint: #005662;
+  --accent-up-bg: #d4f1f4;
+  --accent-glow: 0 0 10px rgba(0, 124, 145, 0.25);
+
+  --sev-critical: #b91c1c;
+  --sev-critical-bg: #991b1b;
+  --sev-critical-tint: #fee2e2;
+  --sev-critical-glow: 0 0 8px rgba(185, 28, 28, 0.2);
+  --sev-warning: #0284c7;
+  --sev-info: #4338ca;
+
+  --status-amber: #b45309;
+  --status-amber-bg: #fef3c7;
+  --status-live: #047857;
+  --status-live-bg: #d1fae5;
+
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --text-on-accent: #ffffff;
+  --link-blue: #1d4ed8;
+}

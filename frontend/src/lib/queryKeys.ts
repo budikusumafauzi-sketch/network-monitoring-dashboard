@@ -1,0 +1,18 @@
+export const queryKeys = {
+  meta: ['meta'] as const,
+  platformStatus: ['platform', 'status'] as const,
+  settings: ['settings'] as const,
+  settingsDefaults: ['settings', 'defaults'] as const,
+  settingsAudit: (params: Record<string, unknown>) => ['settings', 'audit', params] as const,
+  overview: ['overview'] as const,
+  overviewBandwidth: (range: string) => ['overview', 'bandwidth', range] as const,
+  devices: (params: Record<string, unknown>) => ['devices', params] as const,
+  deviceDetail: (id: number) => ['devices', id] as const,
+  topology: (preview = false) => ['topology', { preview }] as const,
+  logs: (params: Record<string, unknown>) => ['logs', params] as const,
+  logsStats: (range: string) => ['logs', 'stats', range] as const,
+  alerts: (params: Record<string, unknown>) => ['alerts', params] as const,
+  alertsSummary: ['alerts', 'summary'] as const,
+  alertDetail: (id: number) => ['alerts', id] as const,
+  alertRules: ['alert-rules'] as const,
+};
