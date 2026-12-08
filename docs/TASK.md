@@ -86,7 +86,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: wildcard CORS gone; 429 behavior proven; 5xx bodies generic; headers present.
   Verify: Supertest + `curl -I`.
 
-- [ ] **T-013 Validation layer** · M · deps T-012
+- [x] **T-013 Validation layer** · M · deps T-012 — *Evidence (2026-12-08): added `backend/src/middleware/validate.js` (`validateBody` Zod 4 + `checkRequest`/chains using retained `express-validator`, `resolveSort` SQL allowlist), removed legacy `validationMiddleware.js`, wired into `routes/auth.js` & `app.js`, created `frontend/src/lib/schemas.ts` (Zod 4 + TypeScript ESLint 7). `validate.test.js` 4/4 passed; `BT=0 BL=0 FL=0 FT=0`.*
   Refs: D-19, R-CODE-07, R-API-02, P-02, ADR-04.
   Do: `middleware/validate.js` with two helpers per R-CODE-07 / ADR-04: `validateBody(zodSchema)` and `checkRequest` for **express-validator** chains on params/query/headers (express-validator is retained core technology); Zod schemas for every existing route body and for env; unified `VALIDATION_ERROR` mapping; frontend `lib/schemas.ts` skeleton for response types.
   AC: every route validates its inputs under the boundary rule (no field validated twice); `express-validator` still in `package.json` and used; invalid payloads → 400 with details.

@@ -12,6 +12,7 @@ const {
   createRateLimiters,
 } = require('./src/middleware/security');
 const { authenticate, authorize } = require('./src/middleware/auth');
+const { paginationQuery, checkRequest } = require('./src/middleware/validate');
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 const { createAuthRouter } = require('./src/routes/auth');
 const { serializeDevice } = require('./src/models');
@@ -53,24 +54,41 @@ function createApp(deps) {
   // Public auth endpoints (refresh/logout require X-Requested-With: noc CSRF header)
   app.use('/api/auth', createAuthRouter({ models, redis, env, authenticate: authMw, limiters }));
 
-  // Authenticated P0 core routes (expanded in T-013, T-014, T-017 and P1 T-101..T-110)
-  app.get('/api/v1/devices', authMw, limiters.authUser, authorize('view'), async (_req, res, next) => {
-    try {
-      const rows = await models.Device.findAll({ limit: 50, order: [['id', 'ASC']] });
-      res.json({
-        meta: {
-          data_mode: env.DATA_MODE,
-          as_of: new Date().toISOString(),
-          freshness: rows.length === 0 ? 'no_data' : 'fresh',
-          source: 'mysql',
-        },
-        items: rows.map(serializeDevice),
-        total: rows.length,
-      });
-    } catch (err) {
-      next(err);
+  // Authenticated P0 core routes (expanded in T-014, T-017 and P1 T-101..T-110)
+  app.get(
+    '/api/v1/devices',
+    authMw,
+    limiters.authUser,
+    authorize('view'),
+    paginationQuery({ defaultLimit: 50, maxLimit: 200 }),
+    checkRequest,
+    async (req, res, next) => {
+      try {
+        const limit = Number(req.query.limit) || 50;
+        const page = Number(req.query.page) || 1;
+        const offset = (page - 1) * limit;
+        const { rows, count } = await models.Device.findAndCountAll({
+          limit,
+          offset,
+          order: [['id', 'ASC']],
+        });
+        res.json({
+          meta: {
+            data_mode: env.DATA_MODE,
+            as_of: new Date().toISOString(),
+            freshness: count === 0 ? 'no_data' : 'fresh',
+            source: 'mysql',
+          },
+          items: rows.map(serializeDevice),
+          page,
+          limit,
+          total: count,
+        });
+      } catch (err) {
+        next(err);
+      }
     }
-  });
+  );
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {
