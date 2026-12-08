@@ -296,7 +296,42 @@ function defineTelemetryModels(sequelize) {
     { tableName: 'TrafficFlows', timestamps: false, underscored: true }
   );
 
-  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup, TrafficFlow };
+  const NetworkLink = sequelize.define(
+    'NetworkLink',
+    {
+      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      link_key: { type: DataTypes.CHAR(64), allowNull: false, unique: true },
+      a_device_id: { type: DataTypes.INTEGER, allowNull: false },
+      b_device_id: { type: DataTypes.INTEGER, allowNull: false },
+      a_interface_id: { type: DataTypes.INTEGER, allowNull: true },
+      b_interface_id: { type: DataTypes.INTEGER, allowNull: true },
+      link_class: {
+        type: DataTypes.ENUM('backbone_100g', 'distribution_10g', 'access', 'redundant'),
+        allowNull: false,
+        defaultValue: 'access',
+      },
+      speed_bps: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+      is_redundant: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+      vlan: { type: DataTypes.STRING(32), allowNull: true },
+      status: {
+        type: DataTypes.ENUM('up', 'down', 'degraded', 'unknown'),
+        allowNull: false,
+        defaultValue: 'unknown',
+      },
+      source: {
+        type: DataTypes.ENUM('lldp', 'cdp', 'snmp', 'manual', 'seed'),
+        allowNull: false,
+        defaultValue: 'lldp',
+      },
+      first_seen_at: { type: DataTypes.DATE(3), allowNull: false, defaultValue: DataTypes.NOW },
+      last_seen_at: { type: DataTypes.DATE(3), allowNull: false, defaultValue: DataTypes.NOW },
+      created_by: { type: DataTypes.INTEGER, allowNull: true },
+      updated_at: { type: DataTypes.DATE(3), allowNull: false, defaultValue: DataTypes.NOW },
+    },
+    { tableName: 'NetworkLinks', timestamps: false, underscored: true }
+  );
+
+  return { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup, TrafficFlow, NetworkLink };
 }
 
 module.exports = { defineTelemetryModels, DATA_SOURCE_VALUES };

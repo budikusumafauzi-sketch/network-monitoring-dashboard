@@ -20,6 +20,7 @@ const { createInventoryRouters } = require('./src/routes/inventory');
 const { createMonitoringRouter } = require('./src/routes/monitoring');
 const { createAlertsRouters } = require('./src/routes/alerts');
 const { createLogsRouter } = require('./src/routes/logs');
+const { createTopologyRouter } = require('./src/routes/topology');
 
 /**
  * Construct the hardened Express application with injected runtime dependencies.
@@ -124,6 +125,10 @@ function createApp(deps) {
   app.use('/api/v1/alert-rules', rulesRouter);
   app.use('/api/v1/channels', channelsRouter);
   app.use('/api/v1/logs', createLogsRouter({ models, env, redis, authenticate: authMw, limiters }));
+  app.use(
+    '/api/v1/topology',
+    createTopologyRouter({ models, env, redis, queues: deps.queues, authenticate: authMw, limiters })
+  );
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {

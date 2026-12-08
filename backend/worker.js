@@ -35,6 +35,7 @@ const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/ser
 const { runRollupCycle } = require('./src/services/aggregation');
 const { ingestSyslogBatch } = require('./src/collectors/syslog');
 const { ingestFlowBatch } = require('./src/collectors/decoders');
+const { runTopologyDiscovery } = require('./src/services/topology');
 const { recordEventLog, installApplicationLogSink } = require('./src/services/logs');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
@@ -411,6 +412,28 @@ async function startWorker() {
       { env, connection: bullConn, log }
     );
     workers.push(ingestFlowsWorker);
+
+    const discoveryQueue = queues.get('discovery');
+    const discoveryWorker = createWorker(
+      'discovery',
+      async (job) => {
+        if (job.name === 'topology-discovery') {
+          return runTopologyDiscovery({ models, redis: stateRedis, env, instanceId });
+        }
+        return { skipped: true };
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(discoveryWorker);
+    const discIntRow = await models.SystemSetting.findByPk('discovery.interval_sec', { raw: true });
+    const discIntMs = Math.max(30, Number(discIntRow?.value) || 60) * 1000;
+    await upsertScheduler(
+      discoveryQueue,
+      env.DATA_MODE,
+      'topology-discovery',
+      { every: discIntMs },
+      { name: 'topology-discovery', data: {} }
+    );
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1m', { every: 60000 }, { name: 'rollup', data: { resolution: '1m' } });
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-5m', { every: 300000 }, { name: 'rollup', data: { resolution: '5m' } });
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1h', { every: 900000 }, { name: 'rollup', data: { resolution: '1h' } });
