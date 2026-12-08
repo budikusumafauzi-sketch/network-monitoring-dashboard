@@ -80,7 +80,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: every route has a permission test (allowed/denied per role); unauthenticated `GET /api/v1/devices` → 401.
   Verify: generated matrix test over the route table.
 
-- [ ] **T-012 HTTP security stack** · M · deps T-005, T-009
+- [x] **T-012 HTTP security stack** · M · deps T-005, T-009 — *Evidence (2026-12-08): `backend/src/middleware/security.js` (`helmet@8.3.0`, strict CORS allowlist, `requestTimeout`, `checkJsonDepth`, Redis-backed `express-rate-limit@8.7.5` + `rate-limit-redis@6.0.2` suite with IPv6-safe `ipKeyGenerator`, `idempotency` 24h replay) and `backend/src/middleware/errorHandler.js` (uniform error JSON, generic 5xx, no stacks). `security.test.js` 5/5 passed (429 verified across limiter re-creation, 403 denied CORS, 413 >256kb, 400 depth/JSON, generic 500); lint clean.*
   Refs: D-08, D-18, R-SEC-12/13/15/16/25, R-API-08, P-13.
   Do: Helmet; CORS allowlist; Redis-backed rate limiters per ARCH §8; `express.json({limit:'256kb'})`; request timeout; `trust proxy`; central error handler (no leaks); `X-Request-Id`.
   AC: wildcard CORS gone; 429 behavior proven; 5xx bodies generic; headers present.

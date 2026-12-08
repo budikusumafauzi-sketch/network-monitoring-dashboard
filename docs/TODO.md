@@ -12,13 +12,13 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) | 7 | 0 | ☐ not run | — |
+| P0 Foundation | G0 | T-001…T-022 (22) | 8 | 0 | ☐ not run | — |
 | P1 Monitoring + six pages | G1 | T-101…T-120 (20) | 0 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-007` · Last session: 2026-12-08 · Last commit: `T-006` · Mode under test: DEMO
+Current task: `T-007` · Last session: 2026-12-08 · Last commit: `T-012` · Mode under test: DEMO
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
@@ -85,7 +85,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-05 | `GET /api/devices` unauthenticated | T-011 | open |
 | D-06 | register accepts `role` | T-010 | open |
 | D-07 | `protect` logs Authorization header; null-user crash | T-011 | partial (token log removed T-005; auth middleware rewrite T-011) |
-| D-08 | wildcard CORS, no Helmet/rate limit/body limit | T-012 | open |
+| D-08 | wildcard CORS, no Helmet/rate limit/body limit | T-012 | fixed (T-012) |
 | D-09 | Pino always pretty (not JSON) | T-005 | fixed (T-005) |
 | D-10 | Dockerfiles: Node 18, root, no healthcheck/.dockerignore | T-020 | open |
 | D-11 | compose: `MYSQL_USER=root`, obsolete `version`, DB port published, frontend env baked at build | T-020 | open |
@@ -95,7 +95,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | D-15 | frontend single page, no router, duplicates, localStorage token | T-019, T-120 | open |
 | D-16 | dev deps in `dependencies`, no tests | T-003, T-021 | partial (T-003 fixed deps + Vitest; CI lockfile step in T-021) |
 | D-17 | README claims features that do not run | T-904 | open |
-| D-18 | raw `error.message` returned to clients | T-012 | open |
+| D-18 | raw `error.message` returned to clients | T-012 | fixed (T-012) |
 | D-19 | validation only on 3 routes; no body schemas | T-013 | open |
 | D-20 | secrets in public git history | T-002 | mitigated (T-002: removed from HEAD, rotated locally; no rewrite per OQ-19) |
 
