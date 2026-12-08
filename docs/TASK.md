@@ -158,6 +158,10 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: owner G0 `FEEDBACK`, R-SEC-18, R-GOV-06, R-DATA-04.
   Do: register `T-121` in `docs/TASK.md` and update `docs/TODO.md` status board.
 
+- [x] **T-fix-5 Add `Referrer-Policy` and `Permissions-Policy` to every Nginx header-setting `location` block** · S · deps T-020 — *Evidence (2026-12-08): added `Referrer-Policy: strict-origin-when-cross-origin` and `Permissions-Policy: geolocation=(), camera=(), microphone=()` to `location /assets/` and `location /` in `infra/nginx/nginx.conf` (server block already carried them for proxied `/api/` & `/health/`). Rebuilt `noc-web:local` (`BUILD_WEB=0`, `TRIVY_WEB=0`), recreated `web`, verified both headers returned on `https://localhost/`, `https://localhost/assets/index-*.js`, and `https://localhost/api/meta`.*
+  Refs: owner G0 `FEEDBACK`, R-SEC-13, T-020.
+  Do: repeat `Referrer-Policy` and `Permissions-Policy` in every Nginx `location` block declaring `add_header`; rebuild and re-verify live headers.
+
 **GATE G0** (WORKFLOW §6) — run the gate, record in `TODO.md` §Gates, write the checkpoint report, **STOP for owner review** (WORKFLOW §6a).
 
 ---
