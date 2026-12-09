@@ -2,7 +2,7 @@
 // @ts-check
 
 const { QueryTypes } = require('sequelize');
-const { computeNetworkHealth } = require('../utils/metrics');
+const { computeNetworkHealth, evaluateCollectorFreshness } = require('../utils/metrics');
 
 const RESOLUTION_SEC = Object.freeze({
   '1m': 60,
@@ -392,7 +392,16 @@ async function computeCurrentNetworkHealth({ sequelize, models, now = new Date()
 
   const staleThresholdMs = cfg.pollingIntervalSec * 3 * 1000;
   let freshness = 'no_data';
-  if (health !== null) {
+  if (models?.CollectorSource) {
+    const icmpCols = await models.CollectorSource.findAll({ where: { collector_type: 'icmp' }, raw: true });
+    if (icmpCols.length > 0) {
+      const icmpState = evaluateCollectorFreshness(icmpCols, { nowMs: now.getTime(), mode: env?.DATA_MODE });
+      if (icmpState === 'collector_disconnected') {
+        freshness = 'collector_disconnected';
+      }
+    }
+  }
+  if (freshness !== 'collector_disconnected' && health !== null) {
     if (env?.DATA_MODE === 'demo') freshness = 'fresh';
     else if (latestCheck && now.getTime() - latestCheck.getTime() <= staleThresholdMs) freshness = 'fresh';
     else freshness = 'stale';
@@ -854,10 +863,15 @@ function decimatePoints(points, maxPoints = MAX_SERIES_POINTS) {
  * Falls back to raw `InterfaceMetrics` if no `MetricRollups` rows exist for that range yet.
  * @param {{ sequelize: import('sequelize').Sequelize, models: any, env: any, interfaceId?: number | null, range?: string, now?: Date }} ctx
  */
-async function getBandwidthSeries({ sequelize, env, interfaceId, range = '1h', now = new Date() }) {
+async function getBandwidthSeries({ sequelize, models, env, interfaceId, range = '1h', now = new Date() }) {
   const spec = RANGE_SPEC[range] || RANGE_SPEC['1h'];
   const effectiveRange = Object.prototype.hasOwnProperty.call(RANGE_SPEC, range) ? range : '1h';
   const start = new Date(now.getTime() - spec.windowSec * 1000);
+  let snmpColState = 'not_configured';
+  if (models?.CollectorSource) {
+    const snmpCols = await models.CollectorSource.findAll({ where: { collector_type: 'snmp' }, raw: true });
+    snmpColState = evaluateCollectorFreshness(snmpCols, { nowMs: now.getTime(), mode: env?.DATA_MODE });
+  }
 
   const uplinks = /** @type {any[]} */ (
     await sequelize.query(
@@ -897,7 +911,7 @@ async function getBandwidthSeries({ sequelize, env, interfaceId, range = '1h', n
       meta: {
         data_mode: env.DATA_MODE,
         as_of: now.toISOString(),
-        freshness: 'not_configured',
+        freshness: snmpColState === 'collector_disconnected' ? 'collector_disconnected' : 'not_configured',
         source: 'mysql',
       },
       range: effectiveRange,
@@ -989,11 +1003,13 @@ async function getBandwidthSeries({ sequelize, env, interfaceId, range = '1h', n
 
   const asOf = lat ? new Date(lat.collected_at) : lastPt ? new Date(lastPt.ts) : now;
   const freshness =
-    decimated.length === 0
-      ? 'no_data'
-      : env.DATA_MODE === 'demo' || now.getTime() - asOf.getTime() <= 5 * 60 * 1000
-        ? 'fresh'
-        : 'stale';
+    snmpColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : decimated.length === 0
+        ? 'no_data'
+        : env.DATA_MODE === 'demo' || now.getTime() - asOf.getTime() <= 5 * 60 * 1000
+          ? 'fresh'
+          : 'stale';
 
   return {
     meta: {

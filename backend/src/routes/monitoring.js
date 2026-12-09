@@ -11,6 +11,7 @@ const { validateBody, checkRequest } = require('../middleware/validate');
 const { jobIds } = require('../queue/queues');
 const { getBandwidthSeries, computeCurrentNetworkHealth } = require('../services/aggregation');
 const { getNetflowDiagnostics } = require('../collectors/decoders');
+const { evaluateCollectorFreshness } = require('../utils/metrics');
 
 const pollNowSchema = z
   .object({
@@ -102,30 +103,46 @@ function createMonitoringRouter(deps) {
 
   router.get('/collectors', authorize('view'), async (_req, res, next) => {
     try {
+      const nowMs = Date.now();
       const rows = await models.CollectorSource.findAll({
         order: [['collector_type', 'ASC'], ['instance_id', 'ASC']],
         raw: true,
       });
-      res.json({
-        meta: {
-          data_mode: env.DATA_MODE,
-          as_of: new Date().toISOString(),
-          freshness: rows.length === 0 ? (env.DATA_MODE === 'demo' ? 'fresh' : 'not_configured') : 'fresh',
-          source: 'mysql',
-        },
-        mode: env.DATA_MODE,
-        items: rows.map((r) => ({
+      const items = rows.map((r) => {
+        const rowState = evaluateCollectorFreshness([r], { nowMs, mode: env.DATA_MODE });
+        const effectiveStatus = rowState === 'collector_disconnected' ? 'disconnected' : r.status;
+        return {
           id: r.id,
           collector_type: r.collector_type,
           instance_id: r.instance_id,
           is_enabled: Boolean(r.is_enabled),
-          status: r.status,
+          status: effectiveStatus,
+          freshness: rowState,
           last_heartbeat_at: r.last_heartbeat_at ? new Date(r.last_heartbeat_at).toISOString() : null,
           last_data_at: r.last_data_at ? new Date(r.last_data_at).toISOString() : null,
           last_error: r.last_error ?? null,
           stats: r.stats ?? null,
           updated_at: r.updated_at ? new Date(r.updated_at).toISOString() : null,
-        })),
+        };
+      });
+      const anyDisc = items.some((i) => i.is_enabled && i.freshness === 'collector_disconnected');
+      const overallFreshness =
+        rows.length === 0
+          ? env.DATA_MODE === 'demo'
+            ? 'fresh'
+            : 'not_configured'
+          : anyDisc
+            ? 'collector_disconnected'
+            : 'fresh';
+      res.json({
+        meta: {
+          data_mode: env.DATA_MODE,
+          as_of: new Date(nowMs).toISOString(),
+          freshness: overallFreshness,
+          source: 'mysql',
+        },
+        mode: env.DATA_MODE,
+        items,
       });
     } catch (err) {
       next(err);

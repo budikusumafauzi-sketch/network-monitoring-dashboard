@@ -11,6 +11,7 @@ const { modeKey } = require('../config/redis');
 const { formatDeviceCode } = require('../models');
 const { writeAudit } = require('../services/auth');
 const { computeCurrentNetworkHealth, getBandwidthSeries, toMysqlUtc } = require('../services/aggregation');
+const { evaluateCollectorFreshness } = require('../utils/metrics');
 const { listLogs } = require('../services/logs');
 
 // Host CPU sampling across calls using `os.cpus()` tick deltas (OQ-04, R-DATA-05)
@@ -215,16 +216,38 @@ async function buildOverviewPayload({ sequelize, models, redis, env, range = '1h
       if (r.metric === 'bgp_peers_total') bgpTotal += Math.round(Number(r.value || 0));
     }
   }
-  const hasSnmpCollector = collectors.some((c) => c.collector_type === 'snmp');
-  const bgpState = bgpTotal !== null ? 'fresh' : hasSnmpCollector ? 'unsupported' : 'not_configured';
+  const snmpCols = collectors.filter((c) => c.collector_type === 'snmp');
+  const snmpColState = evaluateCollectorFreshness(snmpCols, { nowMs: now.getTime(), mode: env.DATA_MODE });
+  const snmpFallbackState =
+    snmpColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : snmpCols.length > 0
+        ? 'unsupported'
+        : 'not_configured';
+  const bgpState =
+    snmpColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : bgpTotal !== null
+        ? 'fresh'
+        : snmpFallbackState;
 
   const tcpRow = /** @type {any[]} */ (tcpRows)[0];
   const tcpRetrans = Number(tcpRow?.cnt || 0) > 0 ? Number(Number(tcpRow.avg_tcp).toFixed(2)) : null;
-  const tcpState = tcpRetrans !== null ? 'fresh' : hasSnmpCollector ? 'unsupported' : 'not_configured';
+  const tcpState =
+    snmpColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : tcpRetrans !== null
+        ? 'fresh'
+        : snmpFallbackState;
 
   const dropRow = /** @type {any[]} */ (dropRows)[0];
   const droppedPps = Number(dropRow?.cnt || 0) > 0 ? Number(Number(dropRow.drop_pps || 0).toFixed(1)) : null;
-  const dropsState = droppedPps !== null ? 'fresh' : hasSnmpCollector ? 'unsupported' : 'not_configured';
+  const dropsState =
+    snmpColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : droppedPps !== null
+        ? 'fresh'
+        : snmpFallbackState;
 
   // Edge Threat Filter (OQ-08: not_configured unless security event source exists; DEMO seeds active syslog collector)
   const secCount = Number(/** @type {any[]} */ (secRows)[0]?.cnt || 0);

@@ -466,11 +466,17 @@ async function listAlerts({ models, env }, query = {}) {
     subQuery: false,
   });
 
+  let listFreshness = 'fresh';
+  if (env.DATA_MODE !== 'demo' && count === 0) {
+    const devCount = await models.Device.count();
+    if (devCount === 0) listFreshness = 'no_data';
+  }
+
   return {
     meta: {
       data_mode: env.DATA_MODE,
       as_of: new Date().toISOString(),
-      freshness: 'fresh',
+      freshness: listFreshness,
       source: 'mysql',
     },
     view,
@@ -586,11 +592,17 @@ async function getAlertsSummary({ models, env }) {
   }
   const peakCause = demoCause || maxSlot?.cause || null;
 
+  let summaryFreshness = 'fresh';
+  if (env.DATA_MODE !== 'demo' && total === 0) {
+    const devCount = await models.Device.count();
+    if (devCount === 0) summaryFreshness = 'no_data';
+  }
+
   return {
     meta: {
       data_mode: env.DATA_MODE,
       as_of: new Date().toISOString(),
-      freshness: 'fresh',
+      freshness: summaryFreshness,
       source: 'mysql',
     },
     sweep_interval_sec: sweepIntervalSec,

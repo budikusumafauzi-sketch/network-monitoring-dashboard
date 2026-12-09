@@ -645,3 +645,86 @@ describe('PG-6 SettingsPage (T-115)', () => {
     );
   });
 });
+
+describe('T-117 UI DataStateChip propagation on collector disconnect & empty LIVE state', () => {
+  it('flips PG-4 Logs ingest footer & PG-3 Topology discovery chip to Collector Offline when collector disconnects', async () => {
+    vi.clearAllMocks();
+    currentRole = 'admin';
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/logs/stats') {
+        return {
+          data: {
+            meta: { data_mode: 'live', as_of: '2026-12-09T12:00:00Z', freshness: 'collector_disconnected' },
+            window_hours: 24,
+            anonymize: false,
+            counts: { critical: 0, warning: 0, info: 0, total: 0, total_occurrences: 0 },
+            collector_status: 'disconnected',
+            raw_ingest_rate_per_sec: null,
+            buffer_pct: null,
+            velocity: [],
+          },
+        };
+      }
+      if (url === '/api/v1/logs') {
+        return {
+          data: {
+            meta: { data_mode: 'live', as_of: '2026-12-09T12:00:00Z', freshness: 'no_data' },
+            anonymize: false,
+            items: [],
+            displayed: 0,
+            total_filtered: 0,
+            has_more: false,
+            next_cursor: null,
+          },
+        };
+      }
+      if (url === '/api/v1/topology') {
+        return {
+          data: {
+            meta: { data_mode: 'live', as_of: '2026-12-09T12:00:00Z', freshness: 'collector_disconnected' },
+            groups: [],
+            subnets: [],
+            nodes: [],
+            links: [],
+            matrix: { routing: 'NO ROUTING DATA', counts: { total: 0, up: 0, warning: 0, down: 0, unknown: 0 } },
+            bar: {
+              nodes_total: 0,
+              active_links: 0,
+              total_links: 0,
+              packet_loss_pct: null,
+              faults: 0,
+              isolated_faults: 0,
+              last_discovery_at: null,
+              last_discovery_age_sec: null,
+              discovery_protocol: null,
+              collector_state: 'collector_disconnected',
+            },
+          },
+        };
+      }
+      return { data: {} };
+    });
+
+    const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount } = render(
+      <QueryClientProvider client={qc1}>
+        <MemoryRouter>
+          <LogsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Collector Offline/i)).toBeInTheDocument());
+    expect(screen.getAllByText(/No Data/i).length).toBeGreaterThan(0);
+    unmount();
+
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc2}>
+        <MemoryRouter>
+          <TopologyPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(screen.getByText(/Collector Offline/i)).toBeInTheDocument());
+  });
+});

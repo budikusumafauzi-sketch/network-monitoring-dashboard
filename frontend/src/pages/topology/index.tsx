@@ -79,6 +79,7 @@ interface TopoPayload {
     last_discovery_at: string | null;
     last_discovery_age_sec: number | null;
     discovery_protocol: string | null;
+    collector_state?: FreshnessState;
   };
 }
 
@@ -701,7 +702,9 @@ export default function TopologyPage() {
           </span>
           <span className="tp-sep">|</span>
           <span>
-            {d.bar.last_discovery_at ? (
+            {d.bar.collector_state === 'collector_disconnected' ? (
+              <DataStateChip state="collector_disconnected" source="Topology Collector" reason="Topology discovery worker heartbeat lost" />
+            ) : d.bar.last_discovery_at ? (
               <>Last Auto-Discovery: <strong>{formatAge(d.bar.last_discovery_age_sec)}</strong> (via {d.bar.discovery_protocol || 'CDP/LLDP'})</>
             ) : (
               <DataStateChip state="not_configured" reason="No discovery sweep completed yet" />

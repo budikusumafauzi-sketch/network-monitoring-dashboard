@@ -870,12 +870,24 @@ async function getTopologyMap({ sequelize, models, env, now = new Date() }) {
   const lastDiscAt = topoCollector?.last_data_at ? new Date(topoCollector.last_data_at) : null;
   const lastDiscAgeSec = lastDiscAt ? Math.max(0, Math.round((now.getTime() - lastDiscAt.getTime()) / 1000)) : null;
   const discProto = linkSources.size > 0 ? Array.from(linkSources).sort().join('/') : lastDiscAt ? 'CDP/LLDP' : null;
+  const { evaluateCollectorFreshness } = require('../utils/metrics');
+  const topoColState = topoCollector
+    ? evaluateCollectorFreshness([topoCollector], { nowMs: now.getTime(), mode: env.DATA_MODE })
+    : 'not_configured';
+  const topoFreshness =
+    topoColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : nodes.length === 0
+        ? 'no_data'
+        : links.length === 0 && !lastDiscAt
+          ? 'not_configured'
+          : 'fresh';
 
   return {
     meta: {
       data_mode: env.DATA_MODE,
       as_of: now.toISOString(),
-      freshness: nodes.length === 0 ? 'no_data' : links.length === 0 && !lastDiscAt ? 'not_configured' : 'fresh',
+      freshness: topoFreshness,
       source: 'mysql',
     },
     groups: groupSummaries,
@@ -896,6 +908,7 @@ async function getTopologyMap({ sequelize, models, env, now = new Date() }) {
       last_discovery_at: lastDiscAt ? lastDiscAt.toISOString() : null,
       last_discovery_age_sec: lastDiscAgeSec,
       discovery_protocol: discProto,
+      collector_state: topoColState,
     },
   };
 }

@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const { QueryTypes } = require('sequelize');
 const { modeKey } = require('../config/redis');
-const { csvCell } = require('../utils/metrics');
+const { csvCell, evaluateCollectorFreshness } = require('../utils/metrics');
 const { setWarnLogListener } = require('../utils/logger');
 const { computeDedupHash, readLogSettings, classifyEventClass } = require('../collectors/syslog');
 const { openAlert, mutateAlertState } = require('./alerts');
@@ -698,21 +698,29 @@ async function getLogStats({ sequelize, models, redis, env, hours = 24, range, n
     where: { collector_type: 'syslog' },
     raw: true,
   });
+  const colFreshness = evaluateCollectorFreshness(syslogCollectors, { nowMs: now.getTime(), mode: env.DATA_MODE });
   if (syslogCollectors.length > 0) {
-    collectorStatus = syslogCollectors.some((c) => c.status === 'running') ? 'running' : syslogCollectors[0].status;
-    let sumRate = 0;
-    let maxBuf = 0;
-    let hasStats = false;
-    for (const c of syslogCollectors) {
-      if (c.stats && typeof c.stats === 'object') {
-        hasStats = true;
-        sumRate += Number(c.stats.rawIngestRatePerSec || 0);
-        maxBuf = Math.max(maxBuf, Number(c.stats.bufferPct || 0));
+    collectorStatus =
+      colFreshness === 'collector_disconnected'
+        ? 'disconnected'
+        : colFreshness === 'fresh'
+          ? 'running'
+          : syslogCollectors[0].status;
+    if (colFreshness === 'fresh') {
+      let sumRate = 0;
+      let maxBuf = 0;
+      let hasStats = false;
+      for (const c of syslogCollectors) {
+        if (c.stats && typeof c.stats === 'object') {
+          hasStats = true;
+          sumRate += Number(c.stats.rawIngestRatePerSec || 0);
+          maxBuf = Math.max(maxBuf, Number(c.stats.bufferPct || 0));
+        }
       }
-    }
-    if (hasStats) {
-      rawIngestRate = Number(sumRate.toFixed(1));
-      bufferPct = Number(maxBuf.toFixed(1));
+      if (hasStats) {
+        rawIngestRate = Number(sumRate.toFixed(1));
+        bufferPct = Number(maxBuf.toFixed(1));
+      }
     }
   }
 
@@ -777,7 +785,12 @@ async function getLogStats({ sequelize, models, redis, env, hours = 24, range, n
     meta: {
       data_mode: env.DATA_MODE,
       as_of: now.toISOString(),
-      freshness: counts.total === 0 && collectorStatus === 'not_configured' ? 'not_configured' : 'fresh',
+      freshness:
+        colFreshness === 'collector_disconnected'
+          ? 'collector_disconnected'
+          : counts.total === 0 && collectorStatus === 'not_configured'
+            ? 'not_configured'
+            : 'fresh',
       source: 'mysql',
     },
     window_hours: winHours,

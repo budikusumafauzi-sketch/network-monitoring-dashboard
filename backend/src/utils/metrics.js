@@ -243,6 +243,44 @@ function computeAvailabilityPct(upCount, totalCount) {
   return Number((Math.max(0, Math.min(1, upCount / totalCount)) * 100).toFixed(2));
 }
 
+/**
+ * Evaluate collector heartbeat freshness per DESIGN §8.8:
+ * - No collector rows -> `'not_configured'`
+ * - Any enabled row `'running'` with heartbeat age <= `3 * ttlSec` (or `mode === 'demo'` & status `'running'`) -> `'fresh'`
+ * - Any row `'error'` -> `'error'`
+ * - Otherwise (`status === 'disconnected'` or heartbeat age > `3 * ttlSec`) -> `'collector_disconnected'`
+ * @param {Array<{ status?: string, is_enabled?: boolean | number, last_heartbeat_at?: Date | string | null }> | null | undefined} rows
+ * @param {{ nowMs?: number, ttlSec?: number, mode?: string }} [opts]
+ * @returns {'fresh' | 'stale' | 'no_data' | 'not_configured' | 'collector_disconnected' | 'error'}
+ */
+function evaluateCollectorFreshness(rows, opts = {}) {
+  const list = Array.isArray(rows) ? rows : rows ? [rows] : [];
+  if (list.length === 0) return 'not_configured';
+  const nowMs = opts.nowMs ?? Date.now();
+  const maxAgeMs = Math.max(10, Number(opts.ttlSec) || 30) * 3 * 1000;
+  const isDemo = opts.mode === 'demo';
+
+  let sawError = false;
+  let sawStale = false;
+  for (const r of list) {
+    if (r.is_enabled === false || r.is_enabled === 0) continue;
+    if (r.status === 'disconnected') continue;
+    if (r.status === 'error') {
+      sawError = true;
+      continue;
+    }
+    if (r.status === 'not_configured') continue;
+    const hbMs = r.last_heartbeat_at ? Date.parse(String(r.last_heartbeat_at)) : NaN;
+    const hbFresh = isDemo || (Number.isFinite(hbMs) && nowMs - hbMs <= maxAgeMs);
+    if (r.status === 'running' && hbFresh) return 'fresh';
+    if (r.status === 'stale' && hbFresh) sawStale = true;
+  }
+  if (sawStale) return 'stale';
+  if (sawError) return 'error';
+  if (list.every((r) => r.status === 'not_configured')) return 'not_configured';
+  return 'collector_disconnected';
+}
+
 module.exports = {
   csvCell,
   ipv4ToInt,
@@ -255,4 +293,5 @@ module.exports = {
   computeJitterMs,
   computeNetworkHealth,
   computeAvailabilityPct,
+  evaluateCollectorFreshness,
 };

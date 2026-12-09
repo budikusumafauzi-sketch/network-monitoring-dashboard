@@ -568,11 +568,24 @@ async function getDevicesSummary({ models, env }) {
     pendingTickets = await models.Alert.count({ where: { status: 'open', rule_id: { [Op.ne]: null } } });
   }
 
+  let snmpColState = 'not_configured';
+  if (models.CollectorSource) {
+    const { evaluateCollectorFreshness } = require('../utils/metrics');
+    const snmpCols = await models.CollectorSource.findAll({ where: { collector_type: 'snmp' }, raw: true });
+    snmpColState = evaluateCollectorFreshness(snmpCols, { mode: env.DATA_MODE });
+  }
+  const psuState =
+    snmpColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : psuReporting > 0
+        ? 'fresh'
+        : 'not_configured';
+
   return {
     meta: {
       data_mode: env.DATA_MODE,
       as_of: healthSnap.as_of,
-      freshness: counts.total === 0 ? 'no_data' : healthSnap.freshness,
+      freshness: counts.total === 0 && healthSnap.freshness !== 'collector_disconnected' ? 'no_data' : healthSnap.freshness,
       source: 'mysql',
     },
     crumbs,
@@ -605,7 +618,7 @@ async function getDevicesSummary({ models, env }) {
         redundant: psuRedundant,
         reporting: psuReporting,
         total: counts.total,
-        state: psuReporting > 0 ? 'fresh' : 'not_configured',
+        state: psuState,
       },
       firmware: {
         compliance_pct: firmwareCompliant,

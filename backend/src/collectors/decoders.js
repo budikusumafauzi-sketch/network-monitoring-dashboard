@@ -873,8 +873,16 @@ async function getNetflowDiagnostics({ sequelize, models, env, limit = 50, hours
   ]);
 
   const hasFlows = /** @type {any[]} */ (recent).length > 0;
-  const hasCollector = collectors.length > 0;
-  const freshness = hasFlows ? 'fresh' : hasCollector ? 'no_data' : 'not_configured';
+  const { evaluateCollectorFreshness } = require('../utils/metrics');
+  const flowColState = evaluateCollectorFreshness(collectors, { nowMs: now.getTime(), mode: env.DATA_MODE });
+  const freshness =
+    flowColState === 'collector_disconnected'
+      ? 'collector_disconnected'
+      : hasFlows
+        ? 'fresh'
+        : flowColState === 'fresh'
+          ? 'no_data'
+          : 'not_configured';
 
   return {
     meta: { data_mode: env.DATA_MODE, as_of: now.toISOString(), freshness, source: 'mysql' },
