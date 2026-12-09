@@ -246,7 +246,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: DESIGN §6.2 (TP-01…16), P-19, UA-7/8.
   AC: all TP ids; reduced-motion respected; 58 nodes smooth; admin context menu works.
 
-- [ ] **T-113 Logs page (PG-4)** · L · deps T-107, T-019
+- [x] **T-113 Logs page (PG-4)** · L · deps T-107, T-019 — *Evidence (2026-12-08): enriched `backend/src/{services,routes}/logs.js` (`dev:`/`trace:` tokens, `range=15m..7d`, `buffer_clean_pct`, `peak_eps`, Inspector `mac_address`/`subnet_label`/`incident_state`/`response_status`/`sla`), created `frontend/src/pages/logs/index.tsx` (`LG-01…LG-16` matching `4 Live Logs_ All Systems.png`), wired lazy route in `App.tsx`, and appended `.lg-*` CSS to `global.css` (severity chips, `/regex/` + token search w/ inline `R-SEC-11` validation, windowed table virtualization, auto-scroll ON/OFF pausing on scroll w/ buffered `"N new events"` chip, CSV/JSON export w/ `X-Log-Anonymized` toast, safe React syntax-colored JSON payload viewer, live SLA timer, role-aware Acknowledge/Escalate buttons, stacked `VelocityAreaChart`). Verified: BE `eslint` 0, `logs.test.js` 4/4 (`1.68s`); FE `tsc=0`, `eslint=0`, `vitest` 10/10 (`pages.test.tsx` confirms all 16 `LG-01..16` IDs, 220 rows virtualized to `<40` DOM rows, scroll pauses auto-scroll, Inspector `/ack` & `/escalate` wired), `vite build` clean (`2.20s`).*
   Refs: DESIGN §7.1 (LG-01…16).
   AC: all LG ids; virtualization; auto-scroll behavior; Inspector actions wired.
 

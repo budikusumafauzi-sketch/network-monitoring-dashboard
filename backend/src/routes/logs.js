@@ -64,12 +64,16 @@ function createLogsRouter(deps) {
   router.get(
     '/stats',
     authorize('view'),
-    [query('hours').optional().isInt({ min: 1, max: 168 }).toInt()],
+    [
+      query('hours').optional().isInt({ min: 1, max: 168 }).toInt(),
+      query('range').optional().isIn(['15m', '1h', '6h', '24h', '7d']),
+    ],
     checkRequest,
     async (req, res, next) => {
       try {
         const hours = req.query.hours ? Number(req.query.hours) : 24;
-        const data = await getLogStats({ sequelize: models.sequelize, models, redis, env, hours });
+        const range = typeof req.query.range === 'string' ? req.query.range : undefined;
+        const data = await getLogStats({ sequelize: models.sequelize, models, redis, env, hours, range });
         res.json(data);
       } catch (err) {
         next(err);

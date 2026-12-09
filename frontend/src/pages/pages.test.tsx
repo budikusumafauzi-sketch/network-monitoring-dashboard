@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DevicesPage from './devices';
 import TopologyPage from './topology';
+import LogsPage from './logs';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -230,5 +231,126 @@ describe('PG-3 TopologyPage (T-112)', () => {
 
     fireEvent.contextMenu(container.querySelector('.tp-canvas')!, { clientX: 200, clientY: 200 });
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('PG-4 LogsPage (T-113)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentRole = 'admin';
+    const items = Array.from({ length: 220 }, (_, idx) => ({
+      id: 9042 - idx,
+      code: `EVT-${9042 - idx}`,
+      device_id: 28,
+      device_name: idx === 0 ? 'Backup-NAS-01' : `Switch-${idx}`,
+      device_type: 'server',
+      device_ip: '10.0.3.40',
+      source_type: 'syslog',
+      severity: idx === 0 ? 'critical' : idx % 5 === 0 ? 'warning' : 'info',
+      hostname: 'backup-nas-01.noc.corp',
+      source_ip: '10.0.3.40',
+      app_name: 'daemon',
+      event_class: 'reachability',
+      message: idx === 0 ? 'Connection timeout: ping unreachable' : `Telemetry message #${idx}`,
+      raw_payload: { facility: 'daemon', port: 443, error: 'ETIMEDOUT' },
+      trace_id: 'tr-88902-991c',
+      alert_id: idx === 0 ? 4019 : null,
+      alert_code: idx === 0 ? 'ALT-4019' : null,
+      occurrence_count: 1,
+      occurred_at: '2026-12-08T14:28:42.108Z',
+    }));
+
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/logs/stats') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            window_hours: 24,
+            anonymize: false,
+            counts: { critical: 4, warning: 18, info: 608, total: 630, total_occurrences: 630 },
+            collector_status: 'running',
+            raw_ingest_rate_per_sec: 1420,
+            buffer_pct: 0.2,
+            buffer_clean_pct: 99.8,
+            peak_eps: 2180,
+            velocity: [{ ts: '2026-12-08T14:00:00Z', critical: 1, warning: 4, info: 25, total: 30 }],
+          },
+        };
+      }
+      if (url === '/api/v1/logs') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            anonymize: false,
+            items,
+            displayed: items.length,
+            total_filtered: 630,
+            has_more: true,
+            next_cursor: 'cur1',
+          },
+        };
+      }
+      if (url.startsWith('/api/v1/logs/')) {
+        return {
+          data: {
+            item: {
+              ...items[0],
+              device_location: 'Storage Server Rack C',
+              subnet_label: 'VLAN-30',
+              subnet_cidr: '10.0.3.0/24',
+              mac_address: '00:11:32:9F:8A:21',
+              incident_state: 'Open (Unassigned / Triaging)',
+              response_status: 'Awaiting NOC Operator',
+              sla: { triggered_at: '2026-12-08T14:24:24Z', limit_min: 15 },
+              alert: {
+                id: 4019,
+                code: 'ALT-4019',
+                status: 'open',
+                severity: 'critical',
+                priority: 'P1',
+                title: 'ICMP Down',
+                escalated: false,
+                triggered_at: '2026-12-08T14:24:24Z',
+              },
+            },
+          },
+        };
+      }
+      return { data: {} };
+    });
+    mockPost.mockResolvedValue({ data: { ok: true } });
+  });
+
+  it('renders all 16 LG-01..LG-16 IDs, virtualizes 220 rows, pauses auto-scroll on scroll, and fires Inspector Ack/Escalate', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <LogsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Inspector: EVT-9042')).toBeInTheDocument());
+    for (let i = 1; i <= 16; i += 1) {
+      const id = `LG-${String(i).padStart(2, '0')}`;
+      expect(container.querySelector(`[data-dm="${id}"]`), `missing ${id}`).not.toBeNull();
+    }
+
+    // Virtualization: 220 items in memory, but < 40 rows mounted in DOM
+    const renderedRows = container.querySelectorAll('tbody tr:not(.lg-spacer)');
+    expect(renderedRows.length).toBeLessThan(40);
+
+    // Scroll down pauses Auto-scroll ON -> OFF
+    const viewport = screen.getByTestId('logs-virtual-viewport');
+    Object.defineProperty(viewport, 'scrollTop', { value: 180, writable: true });
+    fireEvent.scroll(viewport);
+    expect(screen.getByText('OFF')).toBeInTheDocument();
+
+    // Inspector actions wired to /ack and /escalate
+    fireEvent.click(screen.getByRole('button', { name: /Acknowledge/i }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/api/v1/logs/9042/ack', {}));
+    fireEvent.click(screen.getByRole('button', { name: /Escalate/i }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/api/v1/logs/9042/escalate', {}));
   });
 });

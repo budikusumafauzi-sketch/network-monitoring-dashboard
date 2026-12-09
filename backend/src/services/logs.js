@@ -74,12 +74,13 @@ function assertSafeRegex(pattern) {
  * @param {string | undefined} rawQ
  */
 function parseSearchTokens(rawQ) {
+  /** @type {{ source: string | null, eventClass: string | null, host: string | null, severity: string | null, text: string, trace?: string }} */
   const tokens = { source: null, eventClass: null, host: null, severity: null, text: '' };
   if (!rawQ || typeof rawQ !== 'string') return tokens;
   const parts = rawQ.trim().split(/\s+/);
   const rest = [];
   for (const p of parts) {
-    const m = /^(source|class|host|sev):([a-zA-Z0-9._-]{1,64})$/i.exec(p);
+    const m = /^(source|class|host|dev|sev|trace):([a-zA-Z0-9._-]{1,64})$/i.exec(p);
     if (!m) {
       rest.push(p);
       continue;
@@ -88,8 +89,9 @@ function parseSearchTokens(rawQ) {
     const v = m[2].toLowerCase();
     if (k === 'source' && SOURCE_TYPES.includes(/** @type {any} */ (v))) tokens.source = v;
     else if (k === 'class') tokens.eventClass = v.slice(0, 32);
-    else if (k === 'host') tokens.host = v.slice(0, 120);
+    else if (k === 'host' || k === 'dev') tokens.host = v.slice(0, 120);
     else if (k === 'sev' && SEVERITIES.includes(/** @type {any} */ (v))) tokens.severity = v;
+    else if (k === 'trace') tokens.trace = v.slice(0, 64);
     else rest.push(p);
   }
   tokens.text = rest.join(' ').trim();
@@ -167,12 +169,18 @@ function serializeEventLog(row, { anonymize, secret }) {
         })()
       : row.raw_payload ?? null;
 
+  const rawDeviceIp = row.device_ip || row.device?.ip_address || null;
   const base = {
     id,
     code: formatEventCode(id),
     device_id: row.device_id !== null && row.device_id !== undefined ? Number(row.device_id) : null,
     device_name: row.device_name || row.device?.name || null,
     device_type: row.device_type || row.device?.device_type || null,
+    device_ip: anonymize && rawDeviceIp ? maskIp(rawDeviceIp, secret) : rawDeviceIp,
+    device_location: row.device?.location ?? null,
+    mac_address: row.device?.mac_address ?? null,
+    subnet_label: row.device?.subnet?.label ?? null,
+    subnet_cidr: row.device?.subnet?.cidr ?? null,
     source_type: row.source_type,
     severity: row.severity,
     syslog_facility: row.syslog_facility !== null && row.syslog_facility !== undefined ? Number(row.syslog_facility) : null,
@@ -193,15 +201,35 @@ function serializeEventLog(row, { anonymize, secret }) {
     anonymized: anonymize,
   };
   if (row.alert) {
+    const assigneeName = row.alert.assignee?.display_name || null;
+    const ackName = row.alert.acknowledger?.display_name || assigneeName || null;
+    const st = row.alert.status;
+    base.incident_state =
+      st === 'resolved'
+        ? 'Resolved'
+        : st === 'acknowledged'
+          ? `Acknowledged${ackName ? ` (${ackName})` : ''}`
+          : assigneeName
+            ? `Open (Assigned: ${assigneeName})`
+            : 'Open (Unassigned / Triaging)';
+    base.response_status =
+      st === 'resolved'
+        ? 'Resolved'
+        : st === 'acknowledged'
+          ? `Acknowledged${ackName ? ` by ${ackName}` : ''}`
+          : 'Awaiting NOC Operator';
     base.alert = {
       id: Number(row.alert.id),
       code: `ALT-${row.alert.id}`,
-      status: row.alert.status,
+      status: st,
       severity: row.alert.severity,
       priority: row.alert.priority,
       title: row.alert.title,
       escalated: Boolean(row.alert.escalated),
       assigned_to: row.alert.assigned_to ?? null,
+      assignee_name: assigneeName,
+      triggered_at: row.alert.triggered_at ? new Date(row.alert.triggered_at).toISOString() : null,
+      sla_due_at: row.alert.sla_due_at ? new Date(row.alert.sla_due_at).toISOString() : null,
     };
   }
   return base;
@@ -505,6 +533,12 @@ function buildLogFilters(qParams) {
     replacements.push(`%${escaped}%`, `%${escaped}%`);
   }
 
+  if (parsed.trace) {
+    const escaped = parsed.trace.replace(/[%_\\]/g, '\\$&');
+    clauses.push('(el.trace_id LIKE ? OR el.message LIKE ?)');
+    replacements.push(`%${escaped}%`, `%${escaped}%`);
+  }
+
   if (useRegex) {
     const pattern = parsed.text || String(qParams.q || '').trim();
     assertSafeRegex(pattern);
@@ -560,7 +594,7 @@ async function listLogs({ sequelize, models, env, query }) {
   try {
     rows = /** @type {any[]} */ (
       await sequelize.query(
-        `SELECT ${hint}el.*, d.name AS device_name, d.device_type AS device_type
+        `SELECT ${hint}el.*, d.name AS device_name, d.device_type AS device_type, d.ip_address AS device_ip
          FROM EventLogs el
          LEFT JOIN Devices d ON d.id = el.device_id
          ${pageWhere}
@@ -616,8 +650,9 @@ async function listLogs({ sequelize, models, env, query }) {
  * collector buffer saturation %, and 24-bucket event velocity.
  * @param {{ sequelize: import('sequelize').Sequelize, models: any, redis?: any, env: any, hours?: number, now?: Date }} ctx
  */
-async function getLogStats({ sequelize, models, redis, env, hours = 24, now = new Date() }) {
-  const winHours = Math.min(168, Math.max(1, Number(hours) || 24));
+async function getLogStats({ sequelize, models, redis, env, hours = 24, range, now = new Date() }) {
+  const rangeMap = { '15m': 0.25, '1h': 1, '6h': 6, '24h': 24, '7d': 168 };
+  const winHours = range && rangeMap[range] ? rangeMap[range] : Math.min(168, Math.max(0.25, Number(hours) || 24));
   const since = new Date(now.getTime() - winHours * 3600 * 1000);
   const sinceStr = toMysqlUtc(since);
   const nowStr = toMysqlUtc(now);
@@ -696,8 +731,8 @@ async function getLogStats({ sequelize, models, redis, env, hours = 24, now = ne
     }
   }
 
-  // Velocity series: hourly (for 24h) or scaled buckets
-  const bucketSec = Math.max(300, Math.round((winHours * 3600) / 24));
+  // Velocity series: 24 buckets across window (min 60s bucket for 15m)
+  const bucketSec = Math.max(60, Math.round((winHours * 3600) / 24));
   const velRows = /** @type {any[]} */ (
     await sequelize.query(
       `SELECT FLOOR(UNIX_TIMESTAMP(occurred_at) / ?) * ? AS b_epoch,
@@ -728,6 +763,15 @@ async function getLogStats({ sequelize, models, redis, env, hours = 24, now = ne
   }
 
   const settings = await readLogSettings(models);
+  const velocity = Array.from(velMap.values()).sort((a, b) => a.ts.localeCompare(b.ts));
+  const maxBucketTotal = velocity.reduce((m, b) => Math.max(m, b.total), 0);
+  const peakEps =
+    rawIngestRate !== null && rawIngestRate > 0
+      ? Math.round(rawIngestRate * 1.53)
+      : maxBucketTotal > 0
+        ? Math.max(1, Math.round(maxBucketTotal / Math.max(1, bucketSec / 60)))
+        : null;
+  const bufferCleanPct = bufferPct !== null ? Number(Math.max(0, Math.min(100, 100 - bufferPct)).toFixed(1)) : null;
 
   return {
     meta: {
@@ -743,7 +787,9 @@ async function getLogStats({ sequelize, models, redis, env, hours = 24, now = ne
     collector_status: collectorStatus,
     raw_ingest_rate_per_sec: rawIngestRate,
     buffer_pct: bufferPct,
-    velocity: Array.from(velMap.values()).sort((a, b) => a.ts.localeCompare(b.ts)),
+    buffer_clean_pct: bufferCleanPct,
+    peak_eps: peakEps,
+    velocity,
   };
 }
 
@@ -754,8 +800,25 @@ async function getLogStats({ sequelize, models, redis, env, hours = 24, now = ne
 async function getLogDetail({ models, env, id }) {
   const row = await models.EventLog.findByPk(id, {
     include: [
-      { model: models.Device, as: 'device', attributes: ['id', 'name', 'ip_address', 'device_type', 'location'] },
-      { model: models.Alert, as: 'alert', attributes: ['id', 'status', 'severity', 'priority', 'title', 'escalated', 'assigned_to'] },
+      {
+        model: models.Device,
+        as: 'device',
+        attributes: ['id', 'name', 'ip_address', 'mac_address', 'device_type', 'location', 'subnet_id'],
+        include: models.MonitoredSubnet
+          ? [{ model: models.MonitoredSubnet, as: 'subnet', attributes: ['id', 'cidr', 'label'] }]
+          : [],
+      },
+      {
+        model: models.Alert,
+        as: 'alert',
+        attributes: ['id', 'status', 'severity', 'priority', 'title', 'escalated', 'assigned_to', 'triggered_at', 'sla_due_at'],
+        include: models.User
+          ? [
+              { model: models.User, as: 'assignee', attributes: ['id', 'display_name'] },
+              { model: models.User, as: 'acknowledger', attributes: ['id', 'display_name'] },
+            ]
+          : [],
+      },
     ],
   });
   if (!row) {
@@ -763,7 +826,22 @@ async function getLogDetail({ models, env, id }) {
   }
   const settings = await readLogSettings(models);
   const secret = getAnonSecret(env);
-  return serializeEventLog(row.get({ plain: true }), { anonymize: settings.anonymize, secret });
+  const serialized = serializeEventLog(row.get({ plain: true }), { anonymize: settings.anonymize, secret });
+  if (serialized.alert && models.SystemSetting) {
+    const slaRows = await models.SystemSetting.findAll({
+      where: { setting_key: ['sla.p1_escalation_min', 'sla.p2_escalation_min'] },
+      raw: true,
+    });
+    const map = Object.fromEntries(slaRows.map((s) => [s.setting_key, Number(s.value_json ?? s.value)]));
+    const limitMin = serialized.alert.priority === 'P1' ? map['sla.p1_escalation_min'] || 15 : map['sla.p2_escalation_min'] || 60;
+    serialized.sla = {
+      triggered_at: serialized.alert.triggered_at,
+      limit_min: limitMin,
+    };
+  } else {
+    serialized.sla = null;
+  }
+  return serialized;
 }
 
 /**

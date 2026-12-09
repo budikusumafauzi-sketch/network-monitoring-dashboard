@@ -13,12 +13,12 @@
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1 | 22 (+1 fix) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0` (§2) |
-| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 13 | 0 | ☐ not run | — |
+| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 14 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-113` · Last session: 2026-12-08 · Last commit: `T-112` · Mode under test: DEMO
+Current task: `T-114` · Last session: 2026-12-09 · Last commit: `T-113` · Mode under test: DEMO
 
 <sub>*All 22 P0 tasks + `T-fix-1` are `[x]` DONE locally; 3 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions push, `BLK-03` Chrome DevTools remote-debugging screenshot) are logged in §5.</sub>
 

@@ -10,9 +10,7 @@ const LoginPage = lazy(() => import('./pages/login'));
 const OverviewPage = lazy(() => import('./pages/overview'));
 const DevicesPage = lazy(() => import('./pages/devices'));
 const TopologyPage = lazy(() => import('./pages/topology'));
-const LogsPage = lazy(() =>
-  import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.LogsPlaceholder }))
-);
+const LogsPage = lazy(() => import('./pages/logs'));
 const AlertsPage = lazy(() =>
   import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.AlertsPlaceholder }))
 );
