@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../../lib/api';
 import { Button, Icon, ModeBadge } from '../ui/primitives';
 import { formatClock, getInitials } from '../../lib/format';
 import type { DataMode, User } from '../../lib/schemas';
 import type { SocketConnectionState } from '../../lib/socket';
+
+interface GlobalSearchPayload {
+  devices: Array<{ id: number; code: string; name: string; ip_address: string; status: string }>;
+  alerts: Array<{ id: number; code: string; severity: string; title: string }>;
+  events: Array<{ id: number; code: string; severity: string; message: string }>;
+}
 
 export interface TopbarProps {
   breadcrumb: [string, string, string];
@@ -116,6 +123,36 @@ export function Topbar({
     ? STATIC_PAGES.filter((p) => p.label.toLowerCase().includes(trimmed))
     : STATIC_PAGES;
 
+  const [searchData, setSearchData] = useState<GlobalSearchPayload | null>(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+
+  useEffect(() => {
+    if (!searchOpen || trimmed.length < 2) {
+      setSearchData(null);
+      setSearchLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setSearchLoading(true);
+    const t = window.setTimeout(() => {
+      api
+        .get<GlobalSearchPayload>('/api/v1/search', { params: { q: query.trim() } })
+        .then((res) => {
+          if (!cancelled) setSearchData(res.data);
+        })
+        .catch(() => {
+          if (!cancelled) setSearchData(null);
+        })
+        .finally(() => {
+          if (!cancelled) setSearchLoading(false);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [searchOpen, trimmed, query]);
+
   return (
     <header className="noc-topbar">
       <div className="noc-breadcrumb" data-dm="SH-2" aria-label="Cluster breadcrumb">
@@ -151,30 +188,68 @@ export function Topbar({
             <div className="noc-micro" style={{ marginBottom: 6 }}>
               Quick Navigation {trimmed ? `• "${query.trim()}"` : ''}
             </div>
-            {quickMatches.length === 0 ? (
-              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                No matching pages. Full device/alert/event search connects in P1.
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {quickMatches.map((item) => (
-                  <button
-                    key={item.path}
-                    type="button"
-                    className="noc-btn noc-btn--ghost"
-                    style={{ justifyContent: 'space-between', height: 32, padding: '0 8px' }}
-                    onMouseDown={() => {
-                      navigate(item.path);
-                      setSearchOpen(false);
-                      setQuery('');
-                    }}
-                  >
-                    <span>{item.label}</span>
-                    <span className="noc-micro">{item.kind}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {quickMatches.map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  className="noc-btn noc-btn--ghost"
+                  style={{ justifyContent: 'space-between', height: 32, padding: '0 8px' }}
+                  onMouseDown={() => {
+                    navigate(item.path);
+                    setSearchOpen(false);
+                    setQuery('');
+                  }}
+                >
+                  <span>{item.label}</span>
+                  <span className="noc-micro">{item.kind}</span>
+                </button>
+              ))}
+              {(searchData?.devices || []).map((d) => (
+                <button
+                  key={`d-${d.id}`}
+                  type="button"
+                  className="noc-btn noc-btn--ghost"
+                  style={{ justifyContent: 'space-between', height: 32, padding: '0 8px' }}
+                  onMouseDown={() => {
+                    navigate(`/devices?device=${d.id}`);
+                    setSearchOpen(false);
+                    setQuery('');
+                  }}
+                >
+                  <span className="noc-mono" style={{ fontSize: 12 }}>
+                    {d.name} <small style={{ color: 'var(--text-muted)' }}>({d.ip_address})</small>
+                  </span>
+                  <span className="noc-micro">Device</span>
+                </button>
+              ))}
+              {(searchData?.alerts || []).map((a) => (
+                <button
+                  key={`a-${a.id}`}
+                  type="button"
+                  className="noc-btn noc-btn--ghost"
+                  style={{ justifyContent: 'space-between', height: 32, padding: '0 8px' }}
+                  onMouseDown={() => {
+                    navigate(`/alerts?id=${a.id}`);
+                    setSearchOpen(false);
+                    setQuery('');
+                  }}
+                >
+                  <span className="noc-mono" style={{ fontSize: 12 }}>
+                    {a.code} · {a.title.slice(0, 32)}
+                  </span>
+                  <span className="noc-micro">Alert</span>
+                </button>
+              ))}
+              {quickMatches.length === 0 &&
+                !searchLoading &&
+                (searchData?.devices?.length || 0) === 0 &&
+                (searchData?.alerts?.length || 0) === 0 && (
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    No matching nodes, alerts, or pages found.
+                  </div>
+                )}
+            </div>
           </div>
         )}
       </div>

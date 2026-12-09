@@ -12,9 +12,7 @@ const DevicesPage = lazy(() => import('./pages/devices'));
 const TopologyPage = lazy(() => import('./pages/topology'));
 const LogsPage = lazy(() => import('./pages/logs'));
 const AlertsPage = lazy(() => import('./pages/alerts'));
-const SettingsPage = lazy(() =>
-  import('./pages/placeholders/PagePlaceholder').then((m) => ({ default: m.SettingsPlaceholder }))
-);
+const SettingsPage = lazy(() => import('./pages/settings'));
 
 function RouteFallback() {
   return (

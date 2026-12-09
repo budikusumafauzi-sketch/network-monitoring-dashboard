@@ -7,6 +7,7 @@ import DevicesPage from './devices';
 import TopologyPage from './topology';
 import LogsPage from './logs';
 import AlertsPage from './alerts';
+import SettingsPage from './settings';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -493,5 +494,154 @@ describe('PG-5 AlertsPage (T-114)', () => {
     expect(screen.getByRole('button', { name: /Ack Warnings/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Assign Operator/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Mark Resolved/i })).toBeDisabled();
+  });
+});
+
+describe('PG-6 SettingsPage (T-115)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentRole = 'admin';
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/settings') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z' },
+            revision: 7,
+            synced: true,
+            workers_total: 1,
+            workers_synced: 1,
+            settings: {
+              'polling.interval_sec': 5,
+              'polling.snmp_normal_interval_sec': 60,
+              'general.timezone': 'UTC',
+              'general.theme': 'dark',
+              'general.noc_domain': 'noc-core.enterprise.internal',
+              'realtime.flush_ms': 1000,
+              'retention.hot_days': 90,
+              'retention.cold_archive_enabled': true,
+              'logs.anonymize': true,
+              'discovery.protocols': { cdp: true, lldp: true, snmpv3: true, netflow: true },
+              'discovery.subnet_sweep_interval_min': 60,
+              'security.session_timeout_min': 30,
+              'security.mfa_enforced': true,
+              'security.enforcement_mode': 'ENFORCING_STRICT',
+              'alerting.auto_remediation_enabled': false,
+              'alerting.remediation_webhook_channel_id': 4,
+              'alerting.sensitivity': 'aggressive',
+              'alerting.flap_damping_enabled': true,
+              'alerting.flap_damping_sec': 60,
+              'sla.p1_escalation_min': 15,
+              'sla.p2_escalation_min': 60,
+              'sla.auto_escalate': true,
+            },
+            storage: { used_bytes: 1561306511442, quota_bytes: 2199023255552, pct: 71.0, headroom_bytes: 637716744110 },
+            mfa: { enforced: true, label: 'FIDO2 Enforced' },
+            integrity: { checksum: 'abc123', verified: true, algorithm: 'HMAC-SHA256', label: 'Policy checksum verified (HMAC-SHA256)' },
+          },
+        };
+      }
+      if (url === '/api/v1/subnets') {
+        return {
+          data: {
+            items: [
+              { id: 1, cidr: '10.0.0.0/24', label: 'Core Backbone', is_enabled: true, discovery_enabled: true, authorization_note: 'SEED', credential_profile_id: 1, last_scan_at: null, last_sweep_summary: null },
+            ],
+          },
+        };
+      }
+      if (url === '/api/v1/credentials') {
+        return { data: { items: [{ id: 1, name: 'Core-SNMPv3', username: 'noc', security_level: 'authPriv', auth_protocol: 'sha256', priv_protocol: 'aes' }] } };
+      }
+      if (url === '/api/v1/users') {
+        return {
+          data: {
+            items: [
+              { id: 1, username: 'alex', email: 'alex.rivera@noc.demo', display_name: 'Alex Rivera', job_title: 'NOC Lead', role: 'admin', is_active: true, last_login_at: null },
+            ],
+          },
+        };
+      }
+      if (url === '/api/v1/channels') {
+        return {
+          data: {
+            items: [
+              { id: 4, type: 'webhook', name: 'Generic Endpoint', is_enabled: true, display_target: 'api.ops.corp/v1/telemetry-hook', severities: ['critical'], is_escalation_target: false, last_status: 'ok', last_error: null },
+            ],
+          },
+        };
+      }
+      if (url === '/api/v1/monitoring/collectors') {
+        return { data: { items: [] } };
+      }
+      return { data: {} };
+    });
+    mockPut.mockImplementation(async (_url: string, patch: Record<string, unknown>) => ({
+      data: {
+        meta: { data_mode: 'demo', as_of: '2026-12-08T14:29:00Z' },
+        revision: 8,
+        synced: true,
+        workers_total: 1,
+        workers_synced: 1,
+        settings: {
+          'polling.interval_sec': 5,
+          'polling.snmp_normal_interval_sec': 60,
+          'general.timezone': 'UTC',
+          'general.theme': 'dark',
+          'general.noc_domain': patch['general.noc_domain'] || 'noc-core.enterprise.internal',
+          'realtime.flush_ms': 1000,
+          'retention.hot_days': 90,
+          'retention.cold_archive_enabled': true,
+          'logs.anonymize': true,
+          'discovery.protocols': { cdp: true, lldp: true, snmpv3: true, netflow: true },
+          'discovery.subnet_sweep_interval_min': 60,
+          'security.session_timeout_min': 30,
+          'security.mfa_enforced': true,
+          'security.enforcement_mode': 'ENFORCING_STRICT',
+          'alerting.auto_remediation_enabled': false,
+          'alerting.remediation_webhook_channel_id': 4,
+          'alerting.sensitivity': 'aggressive',
+          'alerting.flap_damping_enabled': true,
+          'alerting.flap_damping_sec': 60,
+          'sla.p1_escalation_min': 15,
+          'sla.p2_escalation_min': 60,
+          'sla.auto_escalate': true,
+        },
+        integrity: { checksum: 'def456', verified: true, algorithm: 'HMAC-SHA256', label: 'Policy checksum verified (HMAC-SHA256)' },
+      },
+    }));
+  });
+
+  it('renders all 25 ST-01..ST-25 IDs, reflects REV + SYNCED, and tracks dirty state to atomic Save', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Settings Panel – Global Settings')).toBeInTheDocument());
+    for (let i = 1; i <= 25; i += 1) {
+      const id = `ST-${String(i).padStart(2, '0')}`;
+      expect(container.querySelector(`[data-dm="${id}"]`), `missing ${id}`).not.toBeNull();
+    }
+    expect(screen.getByText('REV 7')).toBeInTheDocument();
+    expect(screen.getByText('SYNCED')).toBeInTheDocument();
+
+    const saveBtn = screen.getByRole('button', { name: /Save Configuration Changes/i });
+    expect(saveBtn).toBeDisabled();
+
+    // Mutate NOC domain -> Save enables -> sends only dirty patch
+    const domainInput = screen.getByDisplayValue('noc-core.enterprise.internal');
+    fireEvent.change(domainInput, { target: { value: 'noc-west.enterprise.internal' } });
+    expect(saveBtn).not.toBeDisabled();
+
+    fireEvent.click(saveBtn);
+    await waitFor(() =>
+      expect(mockPut).toHaveBeenCalledWith('/api/v1/settings', {
+        'general.noc_domain': 'noc-west.enterprise.internal',
+      })
+    );
   });
 });

@@ -254,7 +254,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: DESIGN §7.2 (AL-01…19).
   AC: all AL ids including the Active/History toggle (AL-20, UA-13); live elapsed timers; actions respect roles (the `user` role sees no action buttons enabled); spike curve monotone.
 
-- [ ] **T-115 Settings page (PG-6) and user management** · L · deps T-017, T-101, T-103, T-019
+- [x] **T-115 Settings page (PG-6) and user management** · L · deps T-017, T-101, T-103, T-019 — *Evidence (2026-12-09): added `backend/src/routes/users.js` (`GET/POST/PATCH/DELETE /api/v1/users` w/ `R-SEC-06` password complexity, `serializeUser` secret stripping, last-admin/self-lockout guard, & `invalidateUserPermCache` eviction), mounted in `backend/app.js`, extended `getSettings` in `backend/src/services/settings.js` with `storage` & honest `mfa` status (`OQ-10`), wired live `/api/v1/search` in `Topbar.tsx`, created `frontend/src/pages/settings/{index,SettingsModals}.tsx` (`ST-01…ST-25` matching `6 Settings Panel - Global Settings.png`, integer `REV n` + worker `SYNCED` `I-14`, dirty-state `Cancel / Reset to Defaults / Save`, `T-121` sweep interval & Discover Now button, Audit Trail drawer, write-only secrets), wired `App.tsx`, and appended `.st-*` CSS. Verified: BE `eslint` 0, `users.test.js` + `settings.test.js` 4/4 passed; FE `tsc=0`, `eslint=0`, `vitest` 13/13 (`ST-01..25` + dirty-patch `PUT /api/v1/settings`), `vite build` clean (`2.23s`).*
   Refs: DESIGN §7.3 (ST-01…25), UA-5/9/10.
   Do: nine panels, dirty-state form, Save/Cancel/Reset; users CRUD API + dialogs; subnets/devices add dialog with authorization; channels with Test; audit drawer.
   AC: all ST ids; revision/SYNCED reflects workers; secrets write-only.

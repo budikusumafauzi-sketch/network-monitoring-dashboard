@@ -22,6 +22,7 @@ const { createAlertsRouters } = require('./src/routes/alerts');
 const { createLogsRouter } = require('./src/routes/logs');
 const { createTopologyRouter } = require('./src/routes/topology');
 const { createOverviewRouters } = require('./src/routes/overview');
+const { createUsersRouter } = require('./src/routes/users');
 const { enqueueSubnetSweep } = require('./src/services/discovery');
 
 /**
@@ -145,6 +146,7 @@ function createApp(deps) {
   app.use('/api/v1/overview', overviewRouter);
   app.use('/api/v1/reports', reportsRouter);
   app.use('/api/v1/search', searchRouter);
+  app.use('/api/v1/users', createUsersRouter({ models, env, redis, authenticate: authMw, limiters }));
 
   if (Array.isArray(deps.extraRouters)) {
     for (const [mountPath, router] of deps.extraRouters) {

@@ -493,6 +493,31 @@ async function getSettings({ models, redis, env }, opts = {}) {
 
   const syncInfo = await checkWorkerSync(redis, env.DATA_MODE, snapshot.revision);
 
+  // Compute current storage allocation (SCHEMA §10 & §12, ST-11)
+  const quotaBytes = Number(snapshot.settings['storage.quota_bytes']) || TWO_TIB;
+  let usedBytes = 0;
+  try {
+    if (env.DATA_MODE === 'demo') {
+      const demoOverride = await models.SystemSetting.findByPk('storage.demo_used_bytes', { raw: true });
+      if (demoOverride && Number(demoOverride.value) > 0) {
+        usedBytes = Number(demoOverride.value);
+      }
+    }
+    if (usedBytes === 0) {
+      const [dbSizeRows] = await models.sequelize.query(
+        'SELECT COALESCE(SUM(DATA_LENGTH + INDEX_LENGTH), 0) AS used_bytes FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()'
+      );
+      usedBytes = Number(/** @type {any[]} */ (dbSizeRows)?.[0]?.used_bytes || 0);
+    }
+  } catch (_err) {
+    usedBytes = 0;
+  }
+  const usedPct = quotaBytes > 0 ? Number(Math.min(100, (usedBytes / quotaBytes) * 100).toFixed(1)) : 0;
+  const headroomBytes = Math.max(0, quotaBytes - usedBytes);
+
+  const mfaSetting = Boolean(snapshot.settings['security.mfa_enforced']);
+  const mfaEnforced = env.DATA_MODE === 'demo' ? mfaSetting : false; // Honest until T-208 WebAuthn enrollment
+
   return {
     meta: {
       data_mode: env.DATA_MODE,
@@ -505,6 +530,16 @@ async function getSettings({ models, redis, env }, opts = {}) {
     workers_total: syncInfo.workers_total,
     workers_synced: syncInfo.workers_synced,
     settings: snapshot.settings,
+    storage: {
+      used_bytes: usedBytes,
+      quota_bytes: quotaBytes,
+      pct: usedPct,
+      headroom_bytes: headroomBytes,
+    },
+    mfa: {
+      enforced: mfaEnforced,
+      label: mfaEnforced ? 'FIDO2 Enforced' : 'NOT ENFORCED',
+    },
     integrity: snapshot.integrity,
   };
 }
