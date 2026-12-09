@@ -250,7 +250,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: DESIGN §7.1 (LG-01…16).
   AC: all LG ids; virtualization; auto-scroll behavior; Inspector actions wired.
 
-- [ ] **T-114 Alerts page (PG-5)** · L · deps T-103, T-019
+- [x] **T-114 Alerts page (PG-5)** · L · deps T-103, T-019 — *Evidence (2026-12-09): enriched `backend/src/{services,controllers,routes}/alerts.js` & `models/index.js` (`delta_1h`, `sweep_interval_sec`, 15-min 12 h severity spike buckets w/ peak cause, `scope`/`view=active|history`, `target` sort, `/assignees`), updated `charts.tsx` (`SpikeCurveChart` peak marker & `SeverityDonutChart` delta), created `frontend/src/pages/alerts/index.tsx` (`AL-01…AL-20` matching `5 Live Alerts Dashboard.png`), wired `App.tsx`, and appended `.al-*` CSS to `global.css` (chips, `⌘K` filter, `Ack Warnings`, donut + MTTR bar, `Active/History` `UA-13` toggle, live 1 s ticking elapsed timers, probe/impact/timeline detail, `UA-9` assign picker, strict 4-role RBAC w/ 0 enabled buttons for `user`, monotone spike curve `I-10`). Verified: BE `eslint` 0, `alerts.test.js` 3/3 (`2.31s`); FE `tsc=0`, `eslint=0`, `vitest` 12/12 (`pages.test.tsx` asserts all 20 `AL-01..20` IDs, `Active/History` toggle, monotone curve, `user` vs `triage` RBAC), `vite build` clean (`2.14s`).*
   Refs: DESIGN §7.2 (AL-01…19).
   AC: all AL ids including the Active/History toggle (AL-20, UA-13); live elapsed timers; actions respect roles (the `user` role sees no action buttons enabled); spike curve monotone.
 

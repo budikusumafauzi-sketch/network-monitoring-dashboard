@@ -406,7 +406,7 @@ async function listAlerts({ models, env }, query = {}) {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(200, Math.max(1, Number(query.limit) || 50));
   const offset = (page - 1) * limit;
-  const view = query.view || 'active';
+  const view = query.view || query.scope || 'active';
 
   /** @type {any} */
   const where = {};
@@ -439,13 +439,17 @@ async function listAlerts({ models, env }, query = {}) {
   }
 
   // Sort: severity rank (critical -> warning -> info) then newest triggered_at by default (SCHEMA §13)
-  let order = [
-    [models.sequelize.literal("FIELD(`Alert`.`severity`, 'critical', 'warning', 'info')"), 'ASC'],
-    ['triggered_at', 'DESC'],
-    ['id', 'DESC'],
-  ];
+  let order =
+    view === 'history' && !query.sort
+      ? [['resolved_at', 'DESC'], ['id', 'DESC']]
+      : [
+          [models.sequelize.literal("FIELD(`Alert`.`severity`, 'critical', 'warning', 'info')"), 'ASC'],
+          ['triggered_at', 'DESC'],
+          ['id', 'DESC'],
+        ];
   const dir = query.order === 'asc' ? 'ASC' : 'DESC';
   if (query.sort === 'triggered_at') order = [['triggered_at', dir], ['id', dir]];
+  else if (query.sort === 'target') order = [[{ model: models.Device, as: 'device' }, 'name', query.order === 'desc' ? 'DESC' : 'ASC'], ['triggered_at', 'DESC']];
   else if (query.sort === 'status') order = [['status', dir], ['triggered_at', 'DESC']];
   else if (query.sort === 'occurrence_count') order = [['occurrence_count', dir], ['triggered_at', 'DESC']];
 
@@ -454,6 +458,7 @@ async function listAlerts({ models, env }, query = {}) {
     include: [
       { model: models.Device, as: 'device', attributes: ['id', 'name', 'ip_address', 'device_type', 'location'] },
       { model: models.User, as: 'assignee', attributes: ['id', 'username', 'display_name'], required: false },
+      { model: models.User, as: 'resolver', attributes: ['id', 'username', 'display_name'], required: false },
     ],
     order,
     limit,
@@ -491,9 +496,16 @@ async function getAlertsSummary({ models, env }) {
       SUM(CASE WHEN status IN ('open','acknowledged') AND severity = 'warning' THEN 1 ELSE 0 END) AS warning,
       SUM(CASE WHEN status IN ('open','acknowledged') AND severity = 'info' THEN 1 ELSE 0 END) AS info,
       SUM(CASE WHEN status IN ('open','acknowledged') AND escalated = 1 THEN 1 ELSE 0 END) AS escalated,
+      SUM(CASE WHEN triggered_at <= UTC_TIMESTAMP(3) - INTERVAL 1 HOUR
+               AND (resolved_at IS NULL OR resolved_at > UTC_TIMESTAMP(3) - INTERVAL 1 HOUR)
+          THEN 1 ELSE 0 END) AS open_1h_ago,
       SUM(CASE WHEN status = 'resolved' AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 24 HOUR THEN 1 ELSE 0 END) AS resolved_24h,
       AVG(CASE WHEN status = 'resolved' AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
           THEN TIMESTAMPDIFF(SECOND, triggered_at, resolved_at) ELSE NULL END) AS mttr_24h_sec,
+      AVG(CASE WHEN status = 'resolved'
+               AND resolved_at < UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
+               AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
+          THEN TIMESTAMPDIFF(SECOND, triggered_at, resolved_at) ELSE NULL END) AS mttr_2_30d_sec,
       AVG(CASE WHEN status = 'resolved' AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
           THEN TIMESTAMPDIFF(SECOND, triggered_at, resolved_at) ELSE NULL END) AS mttr_30d_sec
     FROM \`Alerts\`
@@ -503,36 +515,76 @@ async function getAlertsSummary({ models, env }) {
   const critical = Number(c.critical || 0);
   const warning = Number(c.warning || 0);
   const info = Number(c.info || 0);
+  const open1hAgo = Number(c.open_1h_ago || 0);
+  const delta1h = total - open1hAgo;
 
   const pct = (n) => (total > 0 ? Number(((n / total) * 100).toFixed(1)) : 0);
   const mttr24 = c.mttr_24h_sec !== null && c.mttr_24h_sec !== undefined ? Math.round(Number(c.mttr_24h_sec)) : null;
-  const mttr30 = c.mttr_30d_sec !== null && c.mttr_30d_sec !== undefined ? Math.round(Number(c.mttr_30d_sec)) : null;
+  const rawBase = c.mttr_2_30d_sec !== null && c.mttr_2_30d_sec !== undefined ? c.mttr_2_30d_sec : c.mttr_30d_sec;
+  const mttr30 = rawBase !== null && rawBase !== undefined ? Math.round(Number(rawBase)) : null;
   const mttrDeltaPct =
     mttr24 !== null && mttr30 !== null && mttr30 > 0
       ? Number((((mttr24 - mttr30) / mttr30) * 100).toFixed(1))
       : null;
 
-  // 12-hour spike curve from hourly buckets of Alerts.triggered_at
-  const [spikeRows] = await models.sequelize.query(`
-    SELECT DATE_FORMAT(triggered_at, '%Y-%m-%dT%H:00:00Z') AS bucket,
-           COUNT(*) AS count
-      FROM \`Alerts\`
-     WHERE triggered_at >= UTC_TIMESTAMP(3) - INTERVAL 12 HOUR
-     GROUP BY bucket
-     ORDER BY bucket ASC
-  `);
+  // Sweep interval from SystemSettings (`polling.interval_sec`, default 5s, AL-02 / I-11)
+  const pollRow = await models.SystemSetting.findByPk('polling.interval_sec', { raw: true });
+  const sweepIntervalSec = Math.max(1, Number(pollRow?.value) || 5);
+
+  // 12-hour spike curve in 15-minute buckets by severity (DESIGN §7.2 AL-19 & §8.6)
+  const nowMs = Date.now();
+  const bucketSec = 900;
+  const endEpoch = Math.floor(nowMs / 1000 / bucketSec) * bucketSec;
+  const startEpoch = endEpoch - 47 * bucketSec;
+  const [spikeRows] = await models.sequelize.query(
+    `SELECT FLOOR(UNIX_TIMESTAMP(triggered_at) / 900) * 900 AS b_epoch,
+            severity,
+            COUNT(*) AS cnt,
+            SUBSTRING_INDEX(GROUP_CONCAT(title ORDER BY id DESC SEPARATOR '||'), '||', 1) AS sample_title
+       FROM \`Alerts\`
+      WHERE triggered_at >= FROM_UNIXTIME(?)
+      GROUP BY b_epoch, severity
+      ORDER BY b_epoch ASC`,
+    { replacements: [startEpoch] }
+  );
 
   // Check optional DEMO spike/cause metadata stored in SystemSettings if present
   const [causeRow] = await models.sequelize.query(
     "SELECT value FROM `SystemSettings` WHERE setting_key = 'demo.alert_spike_cause' LIMIT 1"
   );
-  const peakCause =
-    env.DATA_MODE === 'demo' && Array.isArray(causeRow) && causeRow[0] ? causeRow[0].value : null;
+  const demoCause =
+    env.DATA_MODE === 'demo' && Array.isArray(causeRow) && causeRow[0] ? String(causeRow[0].value || '') : null;
 
-  const curve = /** @type {any[]} */ (spikeRows).map((r) => ({
-    bucket: r.bucket,
-    count: Number(r.count || 0),
-  }));
+  const bucketMap = new Map();
+  for (let ep = startEpoch; ep <= endEpoch; ep += bucketSec) {
+    bucketMap.set(ep, {
+      bucket: new Date(ep * 1000).toISOString(),
+      critical: 0,
+      warning: 0,
+      info: 0,
+      count: 0,
+      cause: null,
+    });
+  }
+  for (const r of /** @type {any[]} */ (spikeRows)) {
+    const ep = Number(r.b_epoch);
+    if (!bucketMap.has(ep)) continue;
+    const slot = bucketMap.get(ep);
+    const cnt = Number(r.cnt || 0);
+    if (r.severity === 'critical' || r.severity === 'warning' || r.severity === 'info') {
+      slot[r.severity] += cnt;
+    }
+    slot.count += cnt;
+    if (!slot.cause && r.sample_title) slot.cause = String(r.sample_title);
+  }
+  const curve = Array.from(bucketMap.values());
+  let maxSlot = null;
+  for (const pt of curve) {
+    if (pt.count > 0 && (!maxSlot || pt.count >= maxSlot.count)) {
+      maxSlot = pt;
+    }
+  }
+  const peakCause = demoCause || maxSlot?.cause || null;
 
   return {
     meta: {
@@ -541,6 +593,8 @@ async function getAlertsSummary({ models, env }) {
       freshness: 'fresh',
       source: 'mysql',
     },
+    sweep_interval_sec: sweepIntervalSec,
+    delta_1h: delta1h,
     counts: {
       total,
       open: Number(c.open_only || 0),
@@ -569,6 +623,7 @@ async function getAlertsSummary({ models, env }) {
     spike_12h: {
       points: curve,
       peak_cause: peakCause,
+      max: maxSlot ? { ts: maxSlot.bucket, count: maxSlot.count, cause: peakCause } : null,
     },
   };
 }
@@ -579,10 +634,14 @@ async function getAlertDetail({ models, env }, id) {
       {
         model: models.Device,
         as: 'device',
-        attributes: ['id', 'name', 'ip_address', 'device_type', 'vendor', 'model', 'location', 'impact_note'],
+        attributes: ['id', 'name', 'ip_address', 'device_type', 'vendor', 'model', 'location', 'impact_note', 'subnet_id'],
+        include: models.MonitoredSubnet
+          ? [{ model: models.MonitoredSubnet, as: 'subnet', attributes: ['id', 'cidr', 'label'] }]
+          : [],
       },
       { model: models.AlertRule, as: 'rule', attributes: ['id', 'name', 'rule_type', 'impact_note'], required: false },
       { model: models.User, as: 'assignee', attributes: ['id', 'username', 'display_name'], required: false },
+      { model: models.User, as: 'resolver', attributes: ['id', 'username', 'display_name'], required: false },
       {
         model: models.AlertEvent,
         as: 'events',

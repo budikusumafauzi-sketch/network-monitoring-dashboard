@@ -443,6 +443,8 @@ function serializeAlert(row) {
       model: a.device.model ?? null,
       location: a.device.location ?? null,
       impact_note: a.device.impact_note ?? null,
+      subnet_label: a.device.subnet?.label ?? null,
+      subnet_cidr: a.device.subnet?.cidr ?? null,
     };
   }
   if (a.rule) {
@@ -450,6 +452,9 @@ function serializeAlert(row) {
   }
   if (a.assignee) {
     out.assignee = { id: a.assignee.id, username: a.assignee.username, display_name: a.assignee.display_name };
+  }
+  if (a.resolver) {
+    out.resolver = { id: a.resolver.id, username: a.resolver.username, display_name: a.resolver.display_name };
   }
   return out;
 }

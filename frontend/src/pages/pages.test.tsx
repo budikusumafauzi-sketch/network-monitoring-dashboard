@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DevicesPage from './devices';
 import TopologyPage from './topology';
 import LogsPage from './logs';
+import AlertsPage from './alerts';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -352,5 +353,145 @@ describe('PG-4 LogsPage (T-113)', () => {
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/api/v1/logs/9042/ack', {}));
     fireEvent.click(screen.getByRole('button', { name: /Escalate/i }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/api/v1/logs/9042/escalate', {}));
+  });
+});
+
+describe('PG-5 AlertsPage (T-114)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentRole = 'admin';
+    const sampleAlert = {
+      id: 4019,
+      code: 'ALT-4019',
+      device_id: 28,
+      device_code: 'DEV-028',
+      severity: 'critical',
+      priority: 'P1',
+      title: 'Automated Heartbeat Probe failure',
+      message: 'Ping unreachable (No response)',
+      status: 'open',
+      escalated: false,
+      assigned_to: null,
+      triggered_at: new Date(Date.now() - 258000).toISOString(),
+      resolved_at: null,
+      probes: { icmp: '100% loss (5/5 failed)', tcp: 'Connection Refused', upstream_port: 'Link Status: DOWN' },
+      topology_parent: 'Edge-Switch-02 : Port Gi0/8',
+      service_scope: 'SAN Storage Fabric',
+      device: {
+        id: 28,
+        code: 'DEV-028',
+        name: 'Backup-NAS-01',
+        ip_address: '10.0.3.40',
+        device_type: 'server',
+        location: 'Rack C-02',
+        impact_note: 'Nightly automated VM snapshot schedule halted.',
+        subnet_label: 'VLAN-30',
+      },
+    };
+
+    mockGet.mockImplementation(async (url: string, cfg?: { params?: Record<string, unknown> }) => {
+      if (url === '/api/v1/alerts/summary') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            sweep_interval_sec: 3,
+            delta_1h: 3,
+            counts: { total: 29, open: 25, acknowledged: 4, critical: 4, warning: 14, info: 11, escalated: 1, resolved_24h: 12 },
+            distribution: { critical_pct: 13.8, warning_pct: 48.3, info_pct: 37.9 },
+            mttr: { current_24h_sec: 765, baseline_30d_sec: 930, delta_pct: -18 },
+            spike_12h: {
+              points: [{ bucket: '2026-12-08T11:30:00Z', critical: 2, warning: 4, info: 2, count: 8 }],
+              peak_cause: 'WAN Congestion',
+              max: { ts: '2026-12-08T11:30:00Z', count: 8, cause: 'WAN Congestion' },
+            },
+          },
+        };
+      }
+      if (url === '/api/v1/alerts') {
+        const isHist = cfg?.params?.view === 'history';
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            view: isHist ? 'history' : 'active',
+            items: [
+              isHist
+                ? { ...sampleAlert, status: 'resolved', resolved_at: new Date().toISOString(), resolver: { id: 1, username: 'admin', display_name: 'Marcus Vance' } }
+                : sampleAlert,
+            ],
+            page: 1,
+            limit: 7,
+            total: isHist ? 12 : 29,
+          },
+        };
+      }
+      if (url.startsWith('/api/v1/alerts/')) {
+        return {
+          data: {
+            alert: sampleAlert,
+            timeline: [
+              { id: 1, event_type: 'detected', actor: null, channel: null, detail: { message: 'Probe #04 flagged unreachability' }, created_at: '2026-12-08T14:28:42Z' },
+            ],
+          },
+        };
+      }
+      return { data: {} };
+    });
+    mockPost.mockResolvedValue({ data: { acknowledged_count: 14 } });
+  });
+
+  it('renders all 20 AL-01..AL-20 IDs, toggles Active/History (UA-13), and renders monotone spike curve', async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <AlertsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getAllByText('ALT-4019').length).toBeGreaterThan(0));
+    for (let i = 1; i <= 20; i += 1) {
+      const id = `AL-${String(i).padStart(2, '0')}`;
+      expect(container.querySelector(`[data-dm="${id}"]`), `missing ${id}`).not.toBeNull();
+    }
+    expect(screen.getByTestId('spike-chart-mock')).toHaveAttribute('data-interpolation', 'monotone');
+
+    // Toggle Active -> History (AL-20 / UA-13)
+    fireEvent.click(screen.getByRole('button', { name: 'History' }));
+    await waitFor(() => expect(screen.getByText('Alert History')).toBeInTheDocument());
+  });
+
+  it('disables every action button for read-only role `user` and restricts `triage` to Acknowledge only', async () => {
+    currentRole = 'user';
+    const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { unmount } = render(
+      <QueryClientProvider client={qc1}>
+        <MemoryRouter>
+          <AlertsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getAllByText('ALT-4019').length).toBeGreaterThan(0));
+    expect(screen.getByRole('button', { name: /Ack Warnings/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Acknowledge Alert/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Assign Operator/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Mark Resolved/i })).toBeDisabled();
+    unmount();
+
+    currentRole = 'triage';
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc2}>
+        <MemoryRouter>
+          <AlertsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(screen.getAllByText('ALT-4019').length).toBeGreaterThan(0));
+    expect(screen.getByRole('button', { name: /Acknowledge Alert/i })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: /Ack Warnings/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Assign Operator/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Mark Resolved/i })).toBeDisabled();
   });
 });

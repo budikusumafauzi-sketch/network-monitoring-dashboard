@@ -396,15 +396,76 @@ export function VelocityAreaChart({
 /* ---------- 12-Hour Monotone Spike Curve (AL-19, resolves I-10 no dip below 0) ---------- */
 export function SpikeCurveChart({
   points,
+  peak,
 }: {
-  points: Array<{ bucket: string; critical: number; warning: number; info: number }>;
+  points: Array<{ bucket: string; critical: number; warning: number; info: number; count?: number }>;
+  peak?: { ts: string; count: number; cause?: string | null } | null;
 }) {
   if (points.length === 0) {
     return <div className="noc-chart-empty">No 12-hour incident spike data recorded.</div>;
   }
   if (IS_TEST) {
-    return <div className="noc-chart-empty" data-testid="spike-chart-mock">Spike curve ({points.length} buckets)</div>;
+    return (
+      <div className="noc-chart-empty" data-testid="spike-chart-mock" data-interpolation="monotone">
+        Spike curve ({points.length} buckets, peak {peak?.count ?? 0})
+      </div>
+    );
   }
+
+  let peakIdx = -1;
+  if (peak?.ts) {
+    peakIdx = points.findIndex((p) => p.bucket === peak.ts);
+  }
+  if (peakIdx < 0) {
+    let best = 0;
+    points.forEach((p, idx) => {
+      const tot = p.count ?? p.critical + p.warning + p.info;
+      if (tot > best) {
+        best = tot;
+        peakIdx = idx;
+      }
+    });
+  }
+
+  const spikeMarkerPlugin: Plugin<'line'> = {
+    id: 'nocSpikePeak',
+    afterDatasetsDraw(chart) {
+      if (peakIdx < 0 || !peak || peak.count <= 0) return;
+      const meta = chart.getDatasetMeta(0);
+      const pt = meta?.data?.[peakIdx];
+      if (!pt) return;
+      const { ctx, chartArea } = chart;
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(255, 180, 171, 0.55)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(pt.x, chartArea.top + 8);
+      ctx.lineTo(pt.x, chartArea.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const line1 = `Spike: ${peak.count} Incidents`;
+      const line2 = `${formatTimeShort(peak.ts, false)} UTC${peak.cause ? ` · ${peak.cause.slice(0, 22)}` : ''}`;
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      const w = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 20;
+      const bx = Math.min(Math.max(pt.x + 8, chartArea.left + 6), chartArea.right - w - 6);
+      const by = chartArea.top + 8;
+      ctx.fillStyle = 'rgba(19, 25, 40, 0.94)';
+      ctx.strokeStyle = '#323c52';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, w, 40, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffb4ab';
+      ctx.fillText(line1, bx + 10, by + 16);
+      ctx.fillStyle = '#849396';
+      ctx.font = '400 10px "JetBrains Mono", monospace';
+      ctx.fillText(line2, bx + 10, by + 31);
+      ctx.restore();
+    },
+  };
 
   const data: ChartData<'line'> = {
     labels: points.map((p) => formatTimeShort(p.bucket, false)),
@@ -468,8 +529,8 @@ export function SpikeCurveChart({
   };
 
   return (
-    <div style={{ width: '100%', height: 146 }} aria-label="12-hour incident spike curve">
-      <Line data={data} options={options} />
+    <div style={{ width: '100%', height: 158 }} aria-label="12-hour incident spike curve">
+      <Line data={data} options={options} plugins={[spikeMarkerPlugin]} />
     </div>
   );
 }
@@ -480,18 +541,31 @@ export function SeverityDonutChart({
   warning,
   info,
   total,
+  delta1h,
 }: {
   critical: number;
   warning: number;
   info: number;
   total: number;
+  delta1h?: number | null;
 }) {
+  const deltaNode =
+    delta1h !== undefined && delta1h !== null ? (
+      <div
+        className="al-donut__delta noc-mono"
+        style={{ color: delta1h > 0 ? 'var(--sev-critical)' : delta1h < 0 ? 'var(--accent)' : 'var(--text-muted)' }}
+      >
+        {delta1h > 0 ? `+${delta1h}` : String(delta1h)} vs 1h ago
+      </div>
+    ) : null;
+
   if (IS_TEST) {
     return (
       <div className="al-donut" data-testid="severity-donut-mock">
         <div className="al-donut__center">
           <div className="al-donut__num noc-mono">{total}</div>
           <div className="al-donut__lbl">ACTIVE TRIAGES</div>
+          {deltaNode}
         </div>
       </div>
     );
@@ -527,6 +601,7 @@ export function SeverityDonutChart({
       <div className="al-donut__center">
         <div className="al-donut__num noc-mono">{total}</div>
         <div className="al-donut__lbl">ACTIVE TRIAGES</div>
+        {deltaNode}
       </div>
     </div>
   );

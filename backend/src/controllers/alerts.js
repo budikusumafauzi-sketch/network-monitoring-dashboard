@@ -29,6 +29,18 @@ function createAlertsController(deps) {
         next(err);
       }
     },
+    async assignees(_req, res, next) {
+      try {
+        const rows = await deps.models.User.findAll({
+          where: { is_active: true, role: ['admin', 'operator', 'triage'] },
+          attributes: ['id', 'username', 'display_name', 'role', 'job_title'],
+          order: [['id', 'ASC']],
+        });
+        res.json({ items: rows.map((r) => r.get({ plain: true })) });
+      } catch (err) {
+        next(err);
+      }
+    },
     async getAlert(req, res, next) {
       try {
         res.json(await alertsSvc.getAlertDetail(deps, Number(req.params.id)));

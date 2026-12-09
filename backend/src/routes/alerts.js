@@ -24,9 +24,10 @@ function createAlertsRouters(deps) {
     '/',
     authorize('view'),
     paginationQuery({ defaultLimit: 50, maxLimit: 200 }),
-    sortQuery(['severity', 'triggered_at', 'status', 'occurrence_count']),
+    sortQuery(['severity', 'triggered_at', 'target', 'status', 'occurrence_count']),
     searchQuery('q', 120),
     query('view').optional().isIn(['active', 'history', 'all']),
+    query('scope').optional().isIn(['active', 'history', 'all']),
     query('severity').optional().isIn(['critical', 'warning', 'info']),
     query('priority').optional().isIn(['P1', 'P2', 'P3']),
     query('status').optional().isIn(['open', 'acknowledged', 'resolved']),
@@ -36,6 +37,7 @@ function createAlertsRouters(deps) {
     ctrl.listAlerts
   );
   alertsRouter.get('/summary', authorize('view'), ctrl.summary);
+  alertsRouter.get('/assignees', authorize('view'), ctrl.assignees);
   alertsRouter.post('/ack-warnings', authorize('alerts:ack_warnings'), ctrl.ackWarnings);
   alertsRouter.get('/:id', authorize('view'), idParam('id'), checkRequest, ctrl.getAlert);
   alertsRouter.post('/:id/ack', authorize('alerts:ack'), idParam('id'), checkRequest, validateBody(actionNoteSchema), ctrl.ack);
