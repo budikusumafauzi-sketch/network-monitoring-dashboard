@@ -801,14 +801,14 @@ export default function SettingsPage() {
                           className="noc-mono"
                           style={{
                             fontSize: 10.5,
-                            color: ch.last_status === 'ok' ? 'var(--accent)' : 'var(--text-muted)',
+                            color: ch.last_status === 'connected' ? 'var(--accent)' : 'var(--text-muted)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
                           }}
                         >
                           {ch.display_target}
-                          {ch.last_status === 'ok' && !ch.display_target.includes('Connected') ? ' (Connected)' : ''}
+                          {ch.last_status === 'connected' && !ch.display_target.includes('Connected') ? ' (Connected)' : ''}
                         </div>
                       </div>
                       {unconfigured && <DataStateChip state="not_configured" />}

@@ -33,6 +33,7 @@ const {
 } = require('./src/collectors/snmp');
 const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
 const { runRollupCycle } = require('./src/services/aggregation');
+const { DEFAULT_DEMO_SEED, mulberry32 } = require('./src/utils/prng');
 const { ingestSyslogBatch } = require('./src/collectors/syslog');
 const { ingestFlowBatch } = require('./src/collectors/decoders');
 const { runTopologyDiscovery } = require('./src/services/topology');
@@ -485,6 +486,67 @@ async function startWorker() {
     log.info({ intervalSec: icmpCfg.intervalSec, probes: icmpCfg.probes }, 'LIVE ICMP scheduler & worker started');
   }
 
+  // Deterministic DEMO replay ticker (T-116, OQ-21): gently advances primary uplink bandwidth & heartbeat timestamps
+  // strictly in DEMO mode when DEMO_FREEZE is off (zero real network packets, R-DATA-03/04).
+  const activeTimers = [hbTimer];
+  if (env.DATA_MODE === 'demo' && !env.DEMO_FREEZE && process.env.DEMO_FREEZE !== '1') {
+    const demoTick = async () => {
+      try {
+        const now = new Date();
+        const step = Math.floor(now.getTime() / 5000);
+        const tickRng = mulberry32((DEFAULT_DEMO_SEED ^ step) >>> 0);
+        const inBps = Math.round(1_450_000_000 + (tickRng() - 0.5) * 140_000_000);
+        const outBps = Math.round(645_000_000 + (tickRng() - 0.5) * 60_000_000);
+
+        const primaryIf = await models.DeviceInterface.findByPk(1, { raw: true });
+        if (primaryIf) {
+          await models.InterfaceMetric.create({
+            interface_id: 1,
+            in_bps: inBps,
+            out_bps: outBps,
+            in_pps: Math.round(inBps / 9200),
+            out_pps: Math.round(outBps / 8400),
+            in_errors: 0,
+            out_errors: 0,
+            in_discards: 0,
+            out_discards: 0,
+            oper_status: 'up',
+            interval_ms: 5000,
+            collected_at: now,
+            data_source: 'seed',
+          });
+        }
+        await models.DeviceState.update(
+          { last_check_at: now, last_success_at: now, updated_at: now },
+          { where: { status: 'up', data_source: 'seed' } }
+        );
+        await models.CollectorSource.update(
+          { last_heartbeat_at: now, last_data_at: now },
+          { where: { collector_type: ['icmp', 'snmp', 'syslog', 'netflow'] } }
+        );
+        await stateRedis
+          .publish(
+            modeKey('demo', 'realtime'),
+            JSON.stringify({
+              rooms: ['page:overview'],
+              event: 'v1:bandwidth.tick',
+              coalesceKey: 'demo:bw',
+              payload: { ts: now.toISOString(), in_bps: inBps, out_bps: outBps, simulated: true },
+            })
+          )
+          .catch(() => {});
+      } catch (err) {
+        log.warn({ err: err.message }, 'DEMO replay tick skipped');
+      }
+    };
+    const demoTimer = setInterval(() => {
+      demoTick().catch(() => {});
+    }, 5000);
+    demoTimer.unref();
+    activeTimers.push(demoTimer);
+    log.info('Deterministic DEMO replay ticker active (5s cadence; set DEMO_FREEZE=1 to freeze)');
+  }
+
   installShutdown({
     workers,
     queues: queues.list(),
@@ -496,7 +558,7 @@ async function startWorker() {
       },
       () => queues.closeAll(),
     ],
-    timers: [hbTimer],
+    timers: activeTimers,
     sequelize: { close: closeSequelize },
     redisClients: [subRedis, stateRedis, bullConn],
     log,

@@ -713,7 +713,8 @@ async function getTopologyMap({ sequelize, models, env, now = new Date() }) {
     sequelize.query(
       `SELECT SUM(probes_sent) AS sent, SUM(probes_lost) AS lost
        FROM MonitoringChecks
-       WHERE check_type = 'icmp' AND collected_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 5 MINUTE)`,
+       WHERE check_type = 'icmp' AND status = 'up'
+         AND collected_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 5 MINUTE)`,
       { type: QueryTypes.SELECT }
     ),
     models.MonitoredSubnet.findAll({ attributes: ['id', 'cidr', 'label', 'is_enabled'], raw: true }),

@@ -278,18 +278,21 @@ async function computeCurrentNetworkHealth({ sequelize, models, now = new Date()
     }
   }
 
-  // 5-min quality metrics from MonitoringChecks (fall back to DeviceStates if no check inside 5m)
+  // 5-min quality metrics over UP/WARNING devices (DESIGN §8.3; offline devices already penalized in A)
   const devRtts = /** @type {any[]} */ (
     await sequelize.query(
       `SELECT mc.device_id,
-              AVG(CASE WHEN mc.status = 'up' THEN mc.latency_ms END) AS avg_rtt,
-              AVG(CASE WHEN mc.status = 'up' THEN mc.jitter_ms END) AS avg_jitter,
+              AVG(mc.latency_ms) AS avg_rtt,
+              AVG(mc.jitter_ms) AS avg_jitter,
               SUM(mc.probes_sent) AS sent,
               SUM(mc.probes_lost) AS lost
        FROM MonitoringChecks mc
        INNER JOIN Devices d ON d.id = mc.device_id
+       LEFT JOIN DeviceStates ds ON ds.device_id = d.id
        WHERE d.is_monitored = 1
          AND mc.check_type = 'icmp'
+         AND (ds.status IS NULL OR ds.status IN ('up', 'warning'))
+         AND mc.status = 'up'
          AND mc.collected_at >= ?
          AND mc.collected_at <= ?
        GROUP BY mc.device_id`,
