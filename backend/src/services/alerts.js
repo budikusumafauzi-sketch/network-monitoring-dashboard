@@ -9,6 +9,7 @@ const { modeKey } = require('../config/redis');
 const { RULE_TYPE_VALUES } = require('../models/events');
 const { formatAlertCode, formatDeviceCode, serializeAlert, serializeAlertRule, serializeAlertEvent } = require('../models');
 const { dispatchAlertNotification } = require('./notifier');
+const { resolveQueryNow } = require('../utils/metrics');
 
 const createRuleSchema = z
   .object({
@@ -492,8 +493,11 @@ async function listAlerts({ models, env }, query = {}) {
  */
 async function getAlertsSummary({ models, env }) {
   const cfg = await readAlertSettings(models);
+  const now = await resolveQueryNow({ models, env });
+  const nowIso = now.toISOString().replace('T', ' ').slice(0, 23);
 
-  const [countRows] = await models.sequelize.query(`
+  const [countRows] = await models.sequelize.query(
+    `
     SELECT
       SUM(CASE WHEN status IN ('open','acknowledged') THEN 1 ELSE 0 END) AS active_total,
       SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_only,
@@ -502,20 +506,22 @@ async function getAlertsSummary({ models, env }) {
       SUM(CASE WHEN status IN ('open','acknowledged') AND severity = 'warning' THEN 1 ELSE 0 END) AS warning,
       SUM(CASE WHEN status IN ('open','acknowledged') AND severity = 'info' THEN 1 ELSE 0 END) AS info,
       SUM(CASE WHEN status IN ('open','acknowledged') AND escalated = 1 THEN 1 ELSE 0 END) AS escalated,
-      SUM(CASE WHEN triggered_at <= UTC_TIMESTAMP(3) - INTERVAL 1 HOUR
-               AND (resolved_at IS NULL OR resolved_at > UTC_TIMESTAMP(3) - INTERVAL 1 HOUR)
+      SUM(CASE WHEN triggered_at <= ? - INTERVAL 1 HOUR
+               AND (resolved_at IS NULL OR resolved_at > ? - INTERVAL 1 HOUR)
           THEN 1 ELSE 0 END) AS open_1h_ago,
-      SUM(CASE WHEN status = 'resolved' AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 24 HOUR THEN 1 ELSE 0 END) AS resolved_24h,
-      AVG(CASE WHEN status = 'resolved' AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
+      SUM(CASE WHEN status = 'resolved' AND resolved_at >= ? - INTERVAL 24 HOUR THEN 1 ELSE 0 END) AS resolved_24h,
+      AVG(CASE WHEN status = 'resolved' AND resolved_at >= ? - INTERVAL 24 HOUR
           THEN TIMESTAMPDIFF(SECOND, triggered_at, resolved_at) ELSE NULL END) AS mttr_24h_sec,
       AVG(CASE WHEN status = 'resolved'
-               AND resolved_at < UTC_TIMESTAMP(3) - INTERVAL 24 HOUR
-               AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
+               AND resolved_at < ? - INTERVAL 24 HOUR
+               AND resolved_at >= ? - INTERVAL 30 DAY
           THEN TIMESTAMPDIFF(SECOND, triggered_at, resolved_at) ELSE NULL END) AS mttr_2_30d_sec,
-      AVG(CASE WHEN status = 'resolved' AND resolved_at >= UTC_TIMESTAMP(3) - INTERVAL 30 DAY
+      AVG(CASE WHEN status = 'resolved' AND resolved_at >= ? - INTERVAL 30 DAY
           THEN TIMESTAMPDIFF(SECOND, triggered_at, resolved_at) ELSE NULL END) AS mttr_30d_sec
     FROM \`Alerts\`
-  `);
+  `,
+    { replacements: [nowIso, nowIso, nowIso, nowIso, nowIso, nowIso, nowIso] }
+  );
   const c = /** @type {any} */ (countRows[0] || {});
   const total = Number(c.active_total || 0);
   const critical = Number(c.critical || 0);
@@ -538,7 +544,7 @@ async function getAlertsSummary({ models, env }) {
   const sweepIntervalSec = Math.max(1, Number(pollRow?.value) || 5);
 
   // 12-hour spike curve in 15-minute buckets by severity (DESIGN §7.2 AL-19 & §8.6)
-  const nowMs = Date.now();
+  const nowMs = now.getTime();
   const bucketSec = 900;
   const endEpoch = Math.floor(nowMs / 1000 / bucketSec) * bucketSec;
   const startEpoch = endEpoch - 47 * bucketSec;
@@ -601,7 +607,7 @@ async function getAlertsSummary({ models, env }) {
   return {
     meta: {
       data_mode: env.DATA_MODE,
-      as_of: new Date().toISOString(),
+      as_of: now.toISOString(),
       freshness: summaryFreshness,
       source: 'mysql',
     },

@@ -18,6 +18,7 @@ const {
 const { recordCollectorHeartbeat } = require('../collectors/icmp');
 const { recordEventLog } = require('./logs');
 const { writeAudit } = require('./auth');
+const { resolveQueryNow } = require('../utils/metrics');
 
 const LINK_CLASSES = /** @type {const} */ (['backbone_100g', 'distribution_10g', 'access', 'redundant']);
 const LINK_STATUSES = /** @type {const} */ (['up', 'down', 'degraded', 'unknown']);
@@ -672,7 +673,9 @@ async function updateNodePositions({ models, env, positions, actor }) {
 /**
  * Full `GET /api/v1/topology` payload covering `TP-01..TP-14` (`DESIGN §6.2`).
  */
-async function getTopologyMap({ sequelize, models, env, now = new Date() }) {
+async function getTopologyMap({ sequelize, models, env, now: explicitNow }) {
+  const now = await resolveQueryNow({ models, env, now: explicitNow });
+  const lossSinceIso = new Date(now.getTime() - 5 * 60 * 1000).toISOString().replace('T', ' ').slice(0, 23);
   const [groups, devRows, linkRows, latestIfRows, topoCollector, lossRows, subnets] = await Promise.all([
     models.DeviceGroup.findAll({ order: [['sort_order', 'ASC'], ['id', 'ASC']], raw: true }),
     sequelize.query(
@@ -714,8 +717,8 @@ async function getTopologyMap({ sequelize, models, env, now = new Date() }) {
       `SELECT SUM(probes_sent) AS sent, SUM(probes_lost) AS lost
        FROM MonitoringChecks
        WHERE check_type = 'icmp' AND status = 'up'
-         AND collected_at >= DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 5 MINUTE)`,
-      { type: QueryTypes.SELECT }
+         AND collected_at >= ?`,
+      { replacements: [lossSinceIso], type: QueryTypes.SELECT }
     ),
     models.MonitoredSubnet.findAll({ attributes: ['id', 'cidr', 'label', 'is_enabled'], raw: true }),
   ]);

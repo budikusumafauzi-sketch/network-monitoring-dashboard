@@ -248,7 +248,14 @@ export default function TopologyPage() {
       frames.push({ id: g.id, group: g, x: baseX, y: baseY, w: baseW, h: baseH, allNodes, visibleNodes });
 
       visibleNodes.forEach((n, idx) => {
-        if (!isExp && n.position && n.position.x >= baseX + 20 && n.position.x <= baseX + baseW - 20 && n.position.y >= baseY + 35 && n.position.y <= baseY + baseH - 20) {
+        if (
+          !isExp &&
+          n.position &&
+          n.position.x >= baseX + 20 &&
+          n.position.x <= baseX + baseW - 20 &&
+          n.position.y >= baseY + 35 &&
+          n.position.y <= baseY + baseH - 20
+        ) {
           posById.set(n.id, n.position);
           return;
         }

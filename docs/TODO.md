@@ -13,12 +13,12 @@
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1 | 22 (+1 fix) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0` (§2) |
-| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 18 | 0 | ☐ not run | — |
+| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 19 | 0 | ☐ not run | — |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-118` · Last session: 2026-12-10 · Last commit: `T-117` · Mode under test: DEMO
+Current task: `T-119` · Last session: 2026-12-10 · Last commit: `T-118` · Mode under test: DEMO
 
 <sub>*All 22 P0 tasks + `T-fix-1` are `[x]` DONE locally; 3 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions push, `BLK-03` Chrome DevTools remote-debugging screenshot) are logged in §5.</sub>
 
@@ -87,6 +87,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-08 | T-fix-2 | Use `playwright@1.65.2` (`Apache-2.0`, `devDependencies` in `frontend/`) with its own bundled Chromium (`ignoreHTTPSErrors: true` for local dev cert) for G0 screenshot & `T-118` visual fidelity QA instead of owner Chrome remote debugging; set `build.assetsInlineLimit: 0` in `frontend/vite.config.ts` | Explicit owner G0 `FEEDBACK` order resolving `BLK-03`; reproducible headless browser; avoids Vite inlining `<4 KB` font subsets as `data:` URIs under strict `font-src 'self'` CSP | R-GOV-07, R-SEC-13, R-TEST-07, RULES §0.1 | applied |
 | 2026-12-08 | T-103 | Install `nodemailer@10.6.4` (`MIT-0`, `node >=20`) for SMTP alert delivery and `net-snmp@3.29.3` (`MIT`) for SNMPv3 polling; combine schema migrations M-011 (`Alerts`+`AlertRules`+`AlertEvents`) and M-012 (`OutboxEvents`) into `0008-alerts-outbox.js` | Both packages are permissively licensed (zero GPL) and verified compatible with Node 22; combining M-011+M-012 stays well within the `<=16` migration budget (`R-CODE-02`) | R-GOV-07, R-CODE-02, ADR-13, ADR-15 | applied |
 | 2026-12-08 | T-108 | Implement NetFlow v5, NetFlow v9, IPFIX (v10), and minimal sFlow v5 (`FLOW_SAMPLE`/`EXPANDED_FLOW_SAMPLE`) purely in Node.js `Buffer` code in `src/collectors/decoders.js` without installing external flow parser packages | Eliminates GPL risk (`node-netflowv9` forbidden) and avoids extra transitive attack surface (`sflow` pkg unnecessary for raw Ethernet/IPv4/IPv6/TCP/UDP flow header sampling) | R-GOV-07, ADR-08, P-08 | applied |
+| 2026-12-10 | T-118 | Install `pngjs@7.0.0` (`MIT`, `node >=14.19.0`) and `pixelmatch@8.0.0` (`ISC`, ESM via dynamic `import()`) in `frontend/` `devDependencies` for `scripts/visual-diff.js` | Permissive licenses (0 GPL); implements `SKILL P-25` & `WORKFLOW §8` pixel/token QA alongside `playwright@1.65.2` | R-GOV-07, R-TEST-07, P-25 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 
@@ -143,6 +144,7 @@ Factual errors found in the ten documents are recorded here (never silently edit
 | 2026-12-04 | ARCH ADR-23 | per-device lock could look like a general distributed lock | documented as a bounded overlap guard only |
 | 2026-12-08 | TASK T-007/T-010, WORKFLOW §6 G0 | stale wording from before 2026-12-04 revision says `user→triage` backfill / public register forces `triage` | followed RULES §0 hierarchy (R-SEC-01 & SCHEMA §3 win): legacy `user` stays `user`, public registration yields `user` (read-only) |
 | 2026-12-08 | SCHEMA §11 M-013 | running `0013-system.js` alphabetically after `0011-alerts.js` breaks `AlertEvents.channel_id → NotificationChannels.id` FK on fresh DBs | named M-013 file `backend/migrations/0005-system.js` so `NotificationChannels` is created before `AlertEvents` |
+| 2026-12-10 | DESIGN §2 (`--link-blue`) | estimated `#2F6BFF` differed from actual PG-6 (`6 Settings Panel - Global Settings.png`) Discovery Protocols checkbox fill | re-sampled 954 solid checkbox pixels on PG-6 -> `#0075FF`; updated `tokens.css` and `docs/DESIGN.md` §2 |
 
 ## 7. Parking lot (NOT approved, NOT to be implemented — R-GOV-08)
 

@@ -2,7 +2,7 @@
 // @ts-check
 
 const { QueryTypes } = require('sequelize');
-const { computeNetworkHealth, evaluateCollectorFreshness } = require('../utils/metrics');
+const { computeNetworkHealth, evaluateCollectorFreshness, resolveQueryNow } = require('../utils/metrics');
 
 const RESOLUTION_SEC = Object.freeze({
   '1m': 60,
@@ -222,7 +222,8 @@ async function readHealthSettings(models) {
  * Used identically across PG-1 Overview and PG-2 Devices (`R-DATA-09`).
  * @param {{ sequelize: import('sequelize').Sequelize, models: any, now?: Date, env?: any }} ctx
  */
-async function computeCurrentNetworkHealth({ sequelize, models, now = new Date(), env }) {
+async function computeCurrentNetworkHealth({ sequelize, models, now: explicitNow, env }) {
+  const now = await resolveQueryNow({ models, env, now: explicitNow });
   const cfg = await readHealthSettings(models);
   const win5m = new Date(now.getTime() - 5 * 60 * 1000);
   const win30d = new Date(now.getTime() - 30 * 86400 * 1000);
@@ -863,7 +864,8 @@ function decimatePoints(points, maxPoints = MAX_SERIES_POINTS) {
  * Falls back to raw `InterfaceMetrics` if no `MetricRollups` rows exist for that range yet.
  * @param {{ sequelize: import('sequelize').Sequelize, models: any, env: any, interfaceId?: number | null, range?: string, now?: Date }} ctx
  */
-async function getBandwidthSeries({ sequelize, models, env, interfaceId, range = '1h', now = new Date() }) {
+async function getBandwidthSeries({ sequelize, models, env, interfaceId, range = '1h', now: explicitNow }) {
+  const now = await resolveQueryNow({ models, env, now: explicitNow });
   const spec = RANGE_SPEC[range] || RANGE_SPEC['1h'];
   const effectiveRange = Object.prototype.hasOwnProperty.call(RANGE_SPEC, range) ? range : '1h';
   const start = new Date(now.getTime() - spec.windowSec * 1000);

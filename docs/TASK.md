@@ -271,7 +271,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: stopping each collector flips the relevant chips; LIVE with no sources shows honest empty states (no zeros).
   Verify: resilience/UI tests.
 
-- [ ] **T-118 Visual fidelity pass** · L · deps T-110…T-117
+- [x] **T-118 Visual fidelity pass** · L · deps T-110…T-117 — *Evidence (2026-12-10): re-sampled token colors directly from `docs/DESIGN MASTER/*.png` (updating estimated `--link-blue` `#2F6BFF` → `#0075FF` from 954 checkbox pixels on PG-6 in `tokens.css` & `DESIGN.md §2`; verified WCAG AA contrast `13.02:1` primary / `5.28:1` muted on `--bg-card`), aligned `DEMO_FREEZE` query anchor (`resolveQueryNow` reading `meta.demo_anchor`) + exact 60 px / 12 px sidebar nav pitch + fixed `SH-5` RTT chip width, added `scripts/visual-diff.js` (`playwright@1.65.2` + `pngjs@7.0.0` + `pixelmatch@8.0.0`) and `frontend/src/__fixtures__/layout.json`, and stored `actual-pg1..6.png`, `diff-pg1..6.png`, and `report.json` in `DOKUMEN INFORMASI/_evidence/visual/`. Verified ×2 against live Compose DEMO (`1292×refHeight`, DPR 1): `overallPass: true`, 183/183 DM mounts (`missing=0`, `zeroBox=0`, `drifts=0`, `overflow=false`), `storage={0,0}`, `pageErrors=0`, `cspErrors=0`, `reducedMotionParticles=0`, masked diff ratios `pg1=3.47% (unmasked 6.38%)`, `pg2=5.81% (7.06%, raw 7.77%)`, `pg3=2.15% (5.36%, raw 7.98%)`, `pg4=2.24% (7.79%)`, `pg5=4.02% (7.94%)`, `pg6=4.71% (7.51%)` — all `≤ 8%`.*
   Refs: WORKFLOW §8, DESIGN §11, P-25. (`BLOCKED-EXTERNAL` if images missing.)
   AC: all six pages pass pixel/structural checks; tokens re-sampled; evidence stored.
 

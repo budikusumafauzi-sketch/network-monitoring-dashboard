@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const { QueryTypes } = require('sequelize');
 const { modeKey } = require('../config/redis');
-const { csvCell, evaluateCollectorFreshness } = require('../utils/metrics');
+const { csvCell, evaluateCollectorFreshness, resolveQueryNow } = require('../utils/metrics');
 const { setWarnLogListener } = require('../utils/logger');
 const { computeDedupHash, readLogSettings, classifyEventClass } = require('../collectors/syslog');
 const { openAlert, mutateAlertState } = require('./alerts');
@@ -466,12 +466,13 @@ function installApplicationLogSink(opts) {
  * Build parameterized WHERE clause for `EventLogs` list & export queries.
  * @param {Record<string, any>} qParams
  */
-function buildLogFilters(qParams) {
+function buildLogFilters(qParams, refNow = new Date()) {
   const clauses = [];
   const replacements = [];
   const parsed = parseSearchTokens(qParams.q);
 
   const useRegex = qParams.regex === true || qParams.regex === 'true' || qParams.regex === '1';
+  const rangeMap = { '15m': 0.25, '1h': 1, '6h': 6, '24h': 24, '7d': 168 };
 
   let fromDate = null;
   let toDate = null;
@@ -488,6 +489,12 @@ function buildLogFilters(qParams) {
     toDate = new Date(t);
     clauses.push('el.occurred_at <= ?');
     replacements.push(toMysqlUtc(toDate));
+  }
+  if (!fromDate && !toDate && qParams.range && rangeMap[String(qParams.range)]) {
+    toDate = refNow;
+    fromDate = new Date(refNow.getTime() - rangeMap[String(qParams.range)] * 3600 * 1000);
+    clauses.push('el.occurred_at >= ?', 'el.occurred_at <= ?');
+    replacements.push(toMysqlUtc(fromDate), toMysqlUtc(toDate));
   }
 
   // Severity filter (single, comma list, or `sev:` token)
@@ -574,7 +581,8 @@ async function listLogs({ sequelize, models, env, query }) {
   const limit = Math.min(200, Math.max(1, Number.parseInt(String(query.limit || 50), 10) || 50));
   const settings = await readLogSettings(models);
   const secret = getAnonSecret(env);
-  const { clauses, replacements, useRegex } = buildLogFilters(query);
+  const now = await resolveQueryNow({ models, env });
+  const { clauses, replacements, useRegex } = buildLogFilters(query, now);
 
   const countWhere = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   const hint = useRegex ? '/*+ MAX_EXECUTION_TIME(5000) */ ' : '';
@@ -650,7 +658,8 @@ async function listLogs({ sequelize, models, env, query }) {
  * collector buffer saturation %, and 24-bucket event velocity.
  * @param {{ sequelize: import('sequelize').Sequelize, models: any, redis?: any, env: any, hours?: number, now?: Date }} ctx
  */
-async function getLogStats({ sequelize, models, redis, env, hours = 24, range, now = new Date() }) {
+async function getLogStats({ sequelize, models, redis, env, hours = 24, range, now: explicitNow }) {
+  const now = await resolveQueryNow({ models, env, now: explicitNow });
   const rangeMap = { '15m': 0.25, '1h': 1, '6h': 6, '24h': 24, '7d': 168 };
   const winHours = range && rangeMap[range] ? rangeMap[range] : Math.min(168, Math.max(0.25, Number(hours) || 24));
   const since = new Date(now.getTime() - winHours * 3600 * 1000);

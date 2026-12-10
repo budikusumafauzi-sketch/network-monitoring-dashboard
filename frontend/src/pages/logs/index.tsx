@@ -231,14 +231,17 @@ export default function LogsPage() {
   const listParams = useMemo(() => {
     const p: Record<string, string | number> = {
       limit: 60,
-      from: timeBounds.from,
-      to: timeBounds.to,
+      range,
     };
+    if (parsedFilter.regex) {
+      p.from = timeBounds.from;
+      p.to = timeBounds.to;
+    }
     if (sevFilter !== 'all') p.severity = sevFilter;
     if (parsedFilter.q) p.q = parsedFilter.q;
     if (parsedFilter.regex) p.regex = 'true';
     return p;
-  }, [timeBounds, sevFilter, parsedFilter]);
+  }, [range, timeBounds, sevFilter, parsedFilter]);
 
   const listQ = useQuery({
     queryKey: queryKeys.logs(listParams),

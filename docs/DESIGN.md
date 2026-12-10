@@ -60,7 +60,7 @@ Colors were **sampled from the images** (pixel values). Implement as CSS variabl
 | `--text-primary` | `#DCE2F8` | headings, names |
 | `--text-muted` | `#849396` | labels, IPs, secondary text |
 | `--text-on-accent` | `#0C1322` | text on cyan buttons (e.g. Save Configuration Changes) |
-| `--link-blue` | `#2F6BFF` (estimated) | Discovery Protocols checkbox fill (verify against PG-6) |
+| `--link-blue` | `#0075FF` (re-sampled PG-6, T-118) | Discovery Protocols checkbox fill (verified against PG-6) |
 
 Estimated values are marked; the agent MUST re-sample them from `DESIGN MASTER` with the script in WORKFLOW §8 and update this table (R-GOV-06 factual correction).
 

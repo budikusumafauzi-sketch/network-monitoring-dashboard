@@ -281,6 +281,45 @@ function evaluateCollectorFreshness(rows, opts = {}) {
   return 'collector_disconnected';
 }
 
+/** @type {{ anchorMs: number | null, expiresAt: number }} */
+const frozenAnchorCache = { anchorMs: null, expiresAt: 0 };
+
+/**
+ * Return `now` if explicitly supplied; otherwise, when `DATA_MODE === 'demo'` and `DEMO_FREEZE` is enabled,
+ * resolve the frozen `meta.demo_anchor` timestamp from `SystemSettings` (`DESIGN §11`) so all time-range
+ * queries (`1h` bandwidth, `24h` logs, `12h` alert spike curve, discovery age) align with the frozen snapshot.
+ * @param {{ models?: any, env?: any, now?: Date }} [ctx]
+ * @returns {Promise<Date>}
+ */
+async function resolveQueryNow(ctx = {}) {
+  if (ctx.now instanceof Date && !Number.isNaN(ctx.now.getTime())) return ctx.now;
+  const env = ctx.env;
+  const isFrozenDemo =
+    env &&
+    env.DATA_MODE === 'demo' &&
+    (env.DEMO_FREEZE === true || process.env.DEMO_FREEZE === '1' || process.env.DEMO_FREEZE === 'true');
+  if (!isFrozenDemo || !ctx.models?.SystemSetting) {
+    return new Date();
+  }
+  const realNow = Date.now();
+  if (frozenAnchorCache.anchorMs !== null && realNow < frozenAnchorCache.expiresAt) {
+    return new Date(frozenAnchorCache.anchorMs);
+  }
+  try {
+    const row = await ctx.models.SystemSetting.findByPk('meta.demo_anchor', { raw: true });
+    const rawVal = row ? (row.value_json ?? row.value) : null;
+    const ms = Number(rawVal);
+    if (Number.isFinite(ms) && ms > 0) {
+      frozenAnchorCache.anchorMs = ms;
+      frozenAnchorCache.expiresAt = realNow + 5000;
+      return new Date(ms);
+    }
+  } catch (_err) {
+    // Fall back to wall clock if SystemSettings unavailable
+  }
+  return new Date();
+}
+
 module.exports = {
   csvCell,
   ipv4ToInt,
@@ -294,4 +333,5 @@ module.exports = {
   computeNetworkHealth,
   computeAvailabilityPct,
   evaluateCollectorFreshness,
+  resolveQueryNow,
 };

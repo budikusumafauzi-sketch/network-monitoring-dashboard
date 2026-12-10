@@ -107,7 +107,7 @@ async function startWorker() {
 
   // ADR-24: persist Pino warn+ records into EventLogs (`source_type='application'`) when not frozen
   const appLogSink =
-    env.NODE_ENV !== 'test' && process.env.DEMO_FREEZE !== '1'
+    env.NODE_ENV !== 'test' && !env.DEMO_FREEZE && process.env.DEMO_FREEZE !== '1'
       ? installApplicationLogSink({ models, redis: stateRedis, env })
       : null;
 

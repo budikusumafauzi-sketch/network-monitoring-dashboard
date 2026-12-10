@@ -42,7 +42,7 @@ async function start() {
   const redisSub = createRedisClient(env, { role: 'sio-sub' });
   const configSub = createRedisClient(env, { role: 'api-config-sub' });
   const appLogSink =
-    env.NODE_ENV !== 'test' && process.env.DEMO_FREEZE !== '1'
+    env.NODE_ENV !== 'test' && !env.DEMO_FREEZE && process.env.DEMO_FREEZE !== '1'
       ? installApplicationLogSink({ models, redis, env })
       : null;
 

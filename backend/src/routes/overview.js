@@ -11,7 +11,7 @@ const { modeKey } = require('../config/redis');
 const { formatDeviceCode } = require('../models');
 const { writeAudit } = require('../services/auth');
 const { computeCurrentNetworkHealth, getBandwidthSeries, toMysqlUtc } = require('../services/aggregation');
-const { evaluateCollectorFreshness } = require('../utils/metrics');
+const { evaluateCollectorFreshness, resolveQueryNow } = require('../utils/metrics');
 const { listLogs } = require('../services/logs');
 
 // Host CPU sampling across calls using `os.cpus()` tick deltas (OQ-04, R-DATA-05)
@@ -77,7 +77,8 @@ async function sampleRedisMemory(redis) {
  * Assemble the authoritative `/api/v1/overview` payload covering `OV-01…OV-30` (`DESIGN §5`).
  * Shares the exact same health, device, and alert queries as PG-2 and PG-5 (`R-DATA-09`).
  */
-async function buildOverviewPayload({ sequelize, models, redis, env, range = '1h', now = new Date() }) {
+async function buildOverviewPayload({ sequelize, models, redis, env, range = '1h', now: explicitNow }) {
+  const now = await resolveQueryNow({ models, env, now: explicitNow });
   const settingsKeys = [
     'general.cluster_name',
     'general.breadcrumb',

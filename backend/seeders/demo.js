@@ -2,6 +2,7 @@
 // @ts-check
 
 const crypto = require('crypto');
+const { Op } = require('sequelize');
 const { hashPassword } = require('../src/services/auth');
 const { computePolicyChecksum, getDefaultSettings, upsertSettingRow } = require('../src/services/settings');
 const { computeLinkKey } = require('../src/services/topology');
@@ -35,51 +36,51 @@ const FIXED_DEMO_DEVICES = Object.freeze([
   {
     id: 1, name: 'Core-Router-01', ip_address: '10.0.0.1', device_type: 'router', vendor: 'Cisco', model: 'Catalyst 8500',
     firmware_version: '17.12.2', mac_address: '00:1A:2B:00:00:01', location: 'Rack A-01', group_id: 1, subnet_id: 1,
-    is_key_device: true, rtt: 2.0, topology_meta: { label: 'Core-Router-01', x: 520, y: 120 },
+    is_key_device: true, rtt: 2.0, topology_meta: { label: 'Core-Router-01' },
   },
   {
     id: 2, name: 'Core-Router-02', ip_address: '10.0.0.2', device_type: 'router', vendor: 'Cisco', model: 'Catalyst 8500',
     firmware_version: '17.12.2', mac_address: '00:1A:2B:00:00:02', location: 'Rack A-02', group_id: 1, subnet_id: 1,
-    is_key_device: false, rtt: 2.0, topology_meta: { label: 'Core-Router-02', x: 880, y: 120 },
+    is_key_device: false, rtt: 2.0, topology_meta: { label: 'Core-Router-02' },
   },
   {
     id: 14, name: 'Edge-Switch-01', ip_address: '10.0.1.13', device_type: 'switch', vendor: 'Juniper', model: 'EX4400',
     firmware_version: '23.4R1', mac_address: '00:1A:2B:00:01:0D', location: 'Rack B-04', group_id: 2, subnet_id: 2,
-    is_key_device: false, rtt: 3.0, topology_meta: { label: 'Edge-Switch-01', x: 460, y: 330 },
+    is_key_device: false, rtt: 3.0, topology_meta: { label: 'Edge-Switch-01' },
   },
   {
     id: 15, name: 'Edge-Switch-02', ip_address: '10.0.1.14', device_type: 'switch', vendor: 'Juniper', model: 'EX4400',
     firmware_version: '23.4R1', mac_address: '00:1A:2B:00:01:0E', location: 'Rack B-05', group_id: 2, subnet_id: 2,
-    is_key_device: true, rtt: 4.0, topology_meta: { label: 'Edge-Switch-02', x: 760, y: 330 },
+    is_key_device: true, rtt: 4.0, topology_meta: { label: 'Edge-Switch-02' },
   },
   {
     id: 28, name: 'Backup-NAS-01', ip_address: '10.0.3.40', device_type: 'server', device_subtype: 'storage', vendor: 'Synology', model: 'RackStation',
     firmware_version: '7.2.1', mac_address: '00:11:32:9F:8A:21', location: 'Rack C-02', group_id: 4, subnet_id: 4,
     is_key_device: false, down: true, error_code: 'ERR_TIMEOUT',
     impact_note: 'Nightly automated VM snapshot schedule halted. Failover redundant mirror taking partial replication load.',
-    topology_meta: { label: 'Backup-NAS-01', x: 1010, y: 565 },
+    topology_meta: { label: 'Backup-NAS-01' },
   },
   {
     id: 32, name: 'AP-Cluster-Floor2', ip_address: '10.0.4.12', device_type: 'access_point', vendor: 'Aruba', model: 'AP-555',
     firmware_version: '10.5.0', mac_address: '00:1A:2B:00:04:0C', location: 'Zone-F2', group_id: 3, subnet_id: 5,
     is_key_device: false, down: true, error_code: 'UNREACHABLE',
     impact_note: 'Campus Floor 2 east wing wireless clients roaming to adjacent APs.',
-    topology_meta: { label: 'AP-01 (Fl 2)', x: 290, y: 565 },
+    topology_meta: { label: 'AP-01 (Fl 2)' },
   },
   {
     id: 41, name: 'DB-Primary-Cluster', ip_address: '10.0.2.5', device_type: 'server', device_subtype: 'database', vendor: 'Dell', model: 'PowerEdge R750',
     firmware_version: '2.1.5', mac_address: '00:1A:2B:00:02:05', location: 'Rack D-01', group_id: 4, subnet_id: 3,
-    is_key_device: true, rtt: 1.0, topology_meta: { label: 'DB-Primary', x: 710, y: 565 },
+    is_key_device: true, rtt: 1.0, topology_meta: { label: 'DB-Primary' },
   },
   {
     id: 42, name: 'Web-App-Pool-01', ip_address: '10.0.2.11', device_type: 'server', device_subtype: 'application', vendor: 'Dell', model: 'PowerEdge R650',
     firmware_version: '2.1.5', mac_address: '00:1A:2B:00:02:0B', location: 'Rack D-03', group_id: 4, subnet_id: 3,
-    is_key_device: false, rtt: 2.0, topology_meta: { label: 'Web-Pool-01', x: 860, y: 565 },
+    is_key_device: false, rtt: 2.0, topology_meta: { label: 'Web-Pool-01' },
   },
   {
     id: 50, name: 'Firewall-Main-HA', ip_address: '10.0.0.254', device_type: 'firewall', vendor: 'Fortinet', model: 'FortiGate 600E',
     firmware_version: '7.4.3', mac_address: '00:1A:2B:00:00:FE', location: 'Rack A-00', group_id: 1, subnet_id: 1,
-    is_key_device: true, rtt: 1.0, topology_meta: { label: 'Firewall-Main (NGFW)', x: 700, y: 120 },
+    is_key_device: true, rtt: 1.0, topology_meta: { label: 'Firewall-Main (NGFW)' },
   },
 ]);
 
@@ -291,7 +292,14 @@ function build74Links(anchorDate) {
   return specs.slice(0, 74).map((s, idx) => {
     const minId = Math.min(s.a, s.b);
     const maxId = Math.max(s.a, s.b);
-    const aIf = minId === 1 && maxId === 50 ? 1 : minId === 2 && maxId === 50 ? 2 : null;
+    const aIf =
+      minId === 1 && maxId === 50
+        ? 1
+        : minId === 2 && maxId === 50
+          ? 2
+          : minId === 14 && maxId === 15
+            ? 5
+            : null;
     const bIf = maxId === 50 && (minId === 1 || minId === 2) ? 3 : null;
     return {
       id: idx + 1,
@@ -344,6 +352,9 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
 
     await upsertSettingRow(sequelize, { key: 'meta.data_mode', value: 'demo', updatedAt: anchorDate }, t);
     await upsertSettingRow(sequelize, { key: 'meta.demo_anchor', value: anchorMs, updatedAt: anchorDate }, t);
+
+    // Purge any ephemeral `@noc.test` accounts created by local integration tests so PG-6 RBAC is deterministic
+    await models.User.destroy({ where: { email: { [Op.like]: '%@noc.test' } }, transaction: t });
 
     // 1. Users (4 @noc.demo roles)
     /** @type {any} */
@@ -495,6 +506,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         { id: 2, device_id: 2, if_index: 1, if_name: 'HundredGigE0/0/0/1', if_alias: 'Secondary WAN Uplink', if_type: 6, speed_bps: 100_000_000_000, mac_address: '00:1A:2B:00:00:02', admin_status: 'up', oper_status: 'up', is_uplink: true, poll_class: 'fast', counter_bits: 64, updated_at: anchorDate },
         { id: 3, device_id: 50, if_index: 1, if_name: 'port1', if_alias: 'NGFW Perimeter Trunk', if_type: 6, speed_bps: 100_000_000_000, mac_address: '00:1A:2B:00:00:FE', admin_status: 'up', oper_status: 'up', is_uplink: true, poll_class: 'fast', counter_bits: 64, updated_at: anchorDate },
         { id: 4, device_id: 15, if_index: 8, if_name: 'Gi0/8', if_alias: 'Backup-NAS-01 Access', if_type: 6, speed_bps: 10_000_000_000, mac_address: '00:1A:2B:00:01:0E', admin_status: 'up', oper_status: 'down', is_uplink: false, poll_class: 'normal', counter_bits: 64, updated_at: anchorDate },
+        { id: 5, device_id: 14, if_index: 1, if_name: 'FortyGigE0/1/0', if_alias: 'Distribution Interconnect', if_type: 6, speed_bps: 40_000_000_000, mac_address: '00:1A:2B:00:01:0D', admin_status: 'up', oper_status: 'up', is_uplink: false, poll_class: 'fast', counter_bits: 64, updated_at: anchorDate },
       ],
       { transaction: t }
     );
@@ -532,10 +544,11 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         data_source: 'seed',
       });
     }
-    // Add fabric throughput metrics on DEV-002 & DEV-050 so PG-3 100G links show realistic Gbps
+    // Add fabric throughput metrics on DEV-002, DEV-050 & Distribution DEV-014 (24.8 Gbps -> TP-03)
     ifMetrics.push(
       { interface_id: 2, in_bps: 920_000_000, out_bps: 410_000_000, in_pps: 98000, out_pps: 46000, in_errors: 0, out_errors: 0, in_discards: 0, out_discards: 0, oper_status: 'up', interval_ms: 60000, collected_at: anchorDate, data_source: 'seed' },
-      { interface_id: 3, in_bps: 1_450_000_000, out_bps: 630_000_000, in_pps: 152000, out_pps: 72000, in_errors: 0, out_errors: 0, in_discards: 0, out_discards: 0, oper_status: 'up', interval_ms: 60000, collected_at: anchorDate, data_source: 'seed' }
+      { interface_id: 3, in_bps: 1_450_000_000, out_bps: 630_000_000, in_pps: 152000, out_pps: 72000, in_errors: 0, out_errors: 0, in_discards: 0, out_discards: 0, oper_status: 'up', interval_ms: 60000, collected_at: anchorDate, data_source: 'seed' },
+      { interface_id: 5, in_bps: 24_800_000_000, out_bps: 11_200_000_000, in_pps: 2680000, out_pps: 1210000, in_errors: 0, out_errors: 0, in_discards: 0, out_discards: 0, oper_status: 'up', interval_ms: 60000, collected_at: anchorDate, data_source: 'seed' }
     );
     await models.InterfaceMetric.bulkCreate(ifMetrics, { transaction: t });
 
