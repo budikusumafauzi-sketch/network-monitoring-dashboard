@@ -265,7 +265,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   AC: seeder test asserts every "Expected computed values" item; two runs identical; all pages show consistent numbers (R-DATA-09).
   Verify: seeder tests + cross-endpoint consistency test.
 
-- [ ] **T-117 Data-quality states end to end** · M · deps T-110…T-115
+- [x] **T-117 Data-quality states end to end** · M · deps T-110…T-115 — *Evidence (2026-12-10): implemented `evaluateCollectorFreshness` (`3 × 30 s = 90 s` heartbeat TTL window) in `backend/src/utils/metrics.js` and propagated dynamic `collector_disconnected` / `no_data` / `not_configured` / `unsupported` states across `/api/v1/monitoring/collectors`, `aggregation.js` (`icmp`/`snmp` health & bandwidth), `overview.js` (`bgpState`/`tcpState`/`dropsState`), `inventory.js` (`cards.psu.state`), `topology.js` (`meta.freshness` & `bar.collector_state` + `<DataStateChip>` on `TP-14`), `logs.js` (`syslog` `collector_status`), `decoders.js` (`netflow` diagnostics), and `alerts.js` (`no_data` on empty LIVE DB). Verified: BE `eslint` 0, `resilience.test.js` 2/2 (`1.33s` on real `noc_live`: zero fake `0`s on empty LIVE DB + all 5 collectors flipping aggregates to `collector_disconnected` when heartbeats age `> 90 s`); FE `tsc=0`, `eslint=0`, `vitest` 14/14 (`pages.test.tsx` confirms PG-3 & PG-4 render `Collector Offline` chip).*
   Refs: R-DATA-07, DESIGN §4.4, §8.8.
   Do: freshness calculation, `meta` on aggregates, chips wired in every DM element, collector status propagation.
   AC: stopping each collector flips the relevant chips; LIVE with no sources shows honest empty states (no zeros).
