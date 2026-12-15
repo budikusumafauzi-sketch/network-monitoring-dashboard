@@ -1,7 +1,10 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const { PassThrough } = require('stream');
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const request = require('supertest');
 const { getEnv, resetEnvCache } = require('../../src/config/env');
 const { getSequelize, closeSequelize } = require('../../src/config/database');
@@ -20,6 +23,8 @@ const {
 } = require('../../src/middleware/security');
 const { errorHandler, notFoundHandler } = require('../../src/middleware/errorHandler');
 const authService = require('../../src/services/auth');
+const { assertSafeWebhookUrl } = require('../../src/services/notifier');
+const { csvCell } = require('../../src/utils/metrics');
 const { createApp } = require('../../app');
 
 describe('integration: HTTP security stack (T-012, R-SEC-12/13/15/25, D-08, D-18)', () => {
@@ -32,6 +37,8 @@ describe('integration: HTTP security stack (T-012, R-SEC-12/13/15/25, D-08, D-18
     env = getEnv();
     redis = createRedisClient(env, { role: 'test-security' });
     await redis.ping();
+    const staleRl = await redis.keys(`${env.DATA_MODE}:rl:login:*`);
+    if (staleRl.length > 0) await redis.del(...staleRl);
   });
 
   afterAll(async () => {
@@ -314,6 +321,125 @@ describe('integration: HTTP security stack (T-012, R-SEC-12/13/15/25, D-08, D-18
       unsub();
       await models.RefreshToken.destroy({ where: { user_id: user.id } });
       await user.destroy();
+      await closeSequelize();
+    }
+  });
+
+  it('T-206 (R-TEST-09): audits 4-role RBAC matrix, JWT attack vectors, SSRF blocklist, SQLi/CSV injection, and Nginx security headers', async () => {
+    const testEnv = { ...env, LOG_LEVEL: 'error', COOKIE_SECURE: false };
+    const sequelize = getSequelize(testEnv);
+    const models = getModels(sequelize);
+    const app = createApp({ env: testEnv, models, redis });
+
+    try {
+      const roles = ['admin', 'operator', 'triage', 'user'];
+      /** @type {Record<string, string>} */
+      const tokens = {};
+      for (const r of roles) {
+        const u = await models.User.findOne({ where: { role: r, is_active: true }, raw: true });
+        expect(u, `missing seeded role ${r}`).toBeTruthy();
+        tokens[r] = authService.signAccessToken(u, `t206-${r}-${prefixSuffix}`, testEnv);
+      }
+
+      // 1. Complete 4-role RBAC spot check + unauthenticated 401
+      expect((await request(app).get('/api/v1/devices')).status).toBe(401);
+      expect((await request(app).get('/api/v1/users')).status).toBe(401);
+
+      expect((await request(app).get('/api/v1/settings/audit').set('Authorization', `Bearer ${tokens.admin}`)).status).toBe(200);
+      for (const r of ['operator', 'triage', 'user']) {
+        expect((await request(app).get('/api/v1/settings/audit').set('Authorization', `Bearer ${tokens[r]}`)).status).toBe(403);
+        expect(
+          (await request(app).post('/api/v1/users').set('Authorization', `Bearer ${tokens[r]}`).send({ username: 'x', email: 'x@y.z', display_name: 'X', password: 'StrongPassword!123' })).status
+        ).toBe(403);
+        expect(
+          (await request(app).put('/api/v1/settings').set('Authorization', `Bearer ${tokens[r]}`).send({ 'general.theme': 'dark' })).status
+        ).toBe(403);
+        expect(
+          (await request(app).post('/api/v1/devices').set('Authorization', `Bearer ${tokens[r]}`).send({ name: 'x', ip_address: '10.1.2.3' })).status
+        ).toBe(403);
+      }
+
+      expect((await request(app).post('/api/v1/monitoring/poll-now').set('Authorization', `Bearer ${tokens.user}`)).status).toBe(403);
+      expect((await request(app).get('/api/v1/logs/export?format=csv').set('Authorization', `Bearer ${tokens.user}`)).status).toBe(403);
+      expect((await request(app).post('/api/v1/alerts/ack-warnings').set('Authorization', `Bearer ${tokens.user}`)).status).toBe(403);
+      expect((await request(app).post('/api/v1/alerts/4019/resolve').set('Authorization', `Bearer ${tokens.triage}`).send({})).status).toBe(403);
+      expect((await request(app).post('/api/v1/alerts/4019/assign').set('Authorization', `Bearer ${tokens.triage}`).send({ user_id: 1 })).status).toBe(403);
+      for (const r of roles) {
+        expect((await request(app).get('/api/v1/devices?limit=5').set('Authorization', `Bearer ${tokens[r]}`)).status).toBe(200);
+      }
+
+      // 2. JWT attack vectors (alg:none, wrong secret, wrong iss, wrong aud, expired, malformed) -> all 401
+      const algNoneHeader = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+      const algNoneBody = Buffer.from(
+        JSON.stringify({ sub: '1', sid: 'forged', iss: testEnv.JWT_ISSUER, aud: testEnv.JWT_AUDIENCE, exp: Math.floor(Date.now() / 1000) + 3600 })
+      ).toString('base64url');
+      const badTokens = [
+        `${algNoneHeader}.${algNoneBody}.`,
+        jwt.sign({ sid: 'x' }, 'completely-wrong-secret-0123456789abcdef', { algorithm: 'HS256', subject: '1', issuer: testEnv.JWT_ISSUER, audience: testEnv.JWT_AUDIENCE }),
+        jwt.sign({ sid: 'x' }, testEnv.JWT_SECRET, { algorithm: 'HS256', subject: '1', issuer: 'evil-issuer', audience: testEnv.JWT_AUDIENCE }),
+        jwt.sign({ sid: 'x' }, testEnv.JWT_SECRET, { algorithm: 'HS256', subject: '1', issuer: testEnv.JWT_ISSUER, audience: 'evil-aud' }),
+        jwt.sign({ sid: 'x' }, testEnv.JWT_SECRET, { algorithm: 'HS256', subject: '1', issuer: testEnv.JWT_ISSUER, audience: testEnv.JWT_AUDIENCE, expiresIn: -10 }),
+        'not.a.jwt',
+      ];
+      for (const bad of badTokens) {
+        const r = await request(app).get('/api/v1/devices?limit=1').set('Authorization', `Bearer ${bad}`);
+        expect(r.status).toBe(401);
+      }
+
+      // 3. SSRF blocklist audit (R-SEC-17: http, loopback, RFC1918, cloud IMDS, IPv6 loopback, non-allowlisted)
+      const ssrfTargets = [
+        'http://hooks.example.com/webhook',
+        'https://127.0.0.1/admin',
+        'https://localhost/secret',
+        'https://169.254.169.254/latest/meta-data/',
+        'https://10.0.0.1/internal',
+        'https://172.16.0.5/internal',
+        'https://192.168.1.1/router',
+        'https://[::1]/loopback',
+        'https://0.0.0.0/zero',
+        'https://unlisted.attacker.invalid/hook',
+      ];
+      for (const badUrl of ssrfTargets) {
+        await expect(
+          assertSafeWebhookUrl(badUrl, { allowedHosts: ['hooks.example.com'] })
+        ).rejects.toThrow();
+      }
+
+      // 4. SQLi & sort-allowlist injection audit across filter/search/sort endpoints (R-SEC-10)
+      const sqli = "' OR 1=1; DROP TABLE Devices; --";
+      for (const url of [
+        `/api/v1/devices?q=${encodeURIComponent(sqli)}`,
+        `/api/v1/logs?q=${encodeURIComponent(sqli)}`,
+        `/api/v1/alerts?q=${encodeURIComponent(sqli)}`,
+        `/api/v1/search?q=${encodeURIComponent(sqli)}`,
+      ]) {
+        const res = await request(app).get(url).set('Authorization', `Bearer ${tokens.admin}`);
+        expect(res.status).toBe(200);
+        expect(JSON.stringify(res.body)).not.toMatch(/SQL syntax|SequelizeDatabaseError/i);
+      }
+      const badSort = await request(app)
+        .get(`/api/v1/devices?sort=${encodeURIComponent('name; DROP TABLE Users')}`)
+        .set('Authorization', `Bearer ${tokens.admin}`);
+      expect(badSort.status).toBe(400);
+      expect(await models.Device.count()).toBeGreaterThan(0);
+
+      // 5. CSV formula injection neutralization (R-SEC-10)
+      for (const danger of ['=CMD|" /C calc"!A0', '+1+1', '-2+3', '@SUM(A1:A5)']) {
+        const safe = csvCell(danger);
+        expect(safe.startsWith("'") || safe.startsWith("\"'")).toBe(true);
+      }
+
+      // 6. Nginx hardened security headers present (R-SEC-13)
+      const nginxConf = fs.readFileSync(path.resolve(__dirname, '..', '..', '..', 'infra', 'nginx', 'nginx.conf'), 'utf8');
+      expect(nginxConf).toContain('Strict-Transport-Security');
+      expect(nginxConf).toContain('Content-Security-Policy');
+      expect(nginxConf).not.toContain('unsafe-eval');
+      expect(nginxConf).toContain('X-Content-Type-Options "nosniff"');
+      expect(nginxConf).toContain('X-Frame-Options "DENY"');
+      expect(nginxConf).toContain('Referrer-Policy "strict-origin-when-cross-origin"');
+      expect(nginxConf).toContain('Permissions-Policy');
+      expect(nginxConf).toContain('location = /metrics');
+    } finally {
       await closeSequelize();
     }
   });

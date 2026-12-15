@@ -728,3 +728,283 @@ describe('T-117 UI DataStateChip propagation on collector disconnect & empty LIV
     await waitFor(() => expect(screen.getByText(/Collector Offline/i)).toBeInTheDocument());
   });
 });
+
+describe('T-206 Interactive Behavior Tests (DeviceDrawer, DeviceModal R-SEC-18, SettingsModals, Alerts actions)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentRole = 'admin';
+  });
+
+  it('opens DeviceDrawer on row click, renders interfaces/RTT/alerts, and enforces R-SEC-18 authorization checkbox in DeviceModal', async () => {
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/devices/summary') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            crumbs: ['AS64512', 'INFRA-VLAN-10', 'CORE_SWITCH_FABRIC'],
+            health: { value: 97.1, label: 'Optimal', state: 'fresh' },
+            counts: { all: 58, total: 58, routers: 8, switches: 24, servers: 18, access_points: 8, up: 56, down: 2, critical: 4 },
+            telemetry: { avg_rtt_ms: 1.8, avg_jitter_ms: 0.14, avg_loss_pct: 0.001, rtt_delta_ms: -0.2 },
+            cards: {
+              psu: { state: 'fresh', redundant: 42, reporting: 42, label: '100% Redundant' },
+              firmware: { state: 'fresh', core_pct: 100, edge_pct: 94 },
+              tickets: { open_auto: 2 },
+            },
+          },
+        };
+      }
+      if (url === '/api/v1/devices') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            total: 1,
+            page: 1,
+            limit: 50,
+            chips: { all: 1, routers: 1, switches: 0, servers: 0, access_points: 0, up: 1, down: 0, critical: 0 },
+            items: [
+              {
+                id: 1,
+                code: 'DEV-001',
+                name: 'Core-Router-01',
+                ip_address: '10.0.0.1',
+                device_type: 'router',
+                vendor: 'Cisco',
+                model: 'Catalyst 8500',
+                location: 'Rack A-01',
+                is_monitored: true,
+                state: { status: 'up', last_rtt_ms: 2.0, last_loss_pct: 0, uptime_seconds: 1200000, error_code: null },
+              },
+            ],
+          },
+        };
+      }
+      if (url === '/api/v1/devices/1') {
+        return {
+          data: {
+            device: {
+              id: 1,
+              code: 'DEV-001',
+              name: 'Core-Router-01',
+              hostname: 'core-rtr-01.noc.corp',
+              ip_address: '10.0.0.1',
+              device_type: 'router',
+              device_subtype: null,
+              vendor: 'Cisco',
+              model: 'Catalyst 8500',
+              firmware_version: '17.9.4a',
+              serial_number: 'FTX2612A001',
+              mac_address: '00:1A:2B:3C:4D:01',
+              location: 'Rack A-01',
+              description: 'Primary Core Router',
+              discovery_source: 'manual',
+              is_monitored: true,
+              icmp_enabled: true,
+              snmp_enabled: true,
+              subnet: { cidr: '10.0.0.0/24', label: 'Core Backbone' },
+              group: { label: 'Core Layer', name: 'Core Layer' },
+              state: {
+                status: 'up',
+                last_rtt_ms: 2.0,
+                last_jitter_ms: 0.12,
+                last_loss_pct: 0,
+                uptime_seconds: 1200000,
+                cpu_pct: 24,
+                mem_pct: 41,
+                error_code: null,
+                capabilities: { icmp: 'ok', snmp: 'ok', lldp: 'ok', bgp: 'ok' },
+              },
+            },
+            interfaces: [
+              {
+                id: 1,
+                if_index: 1,
+                if_name: 'HundredGigE0/0/0/0',
+                if_alias: 'WAN-UPLINK',
+                speed_bps: 100000000000,
+                oper_status: 'up',
+                poll_class: 'fast',
+                in_bps: 1500000000,
+                out_bps: 650000000,
+                in_pps: 165000,
+                out_pps: 78000,
+                utilization_pct: 1.5,
+              },
+            ],
+            rtt_history: [
+              { ts: '2026-12-08T14:25:00Z', rtt_ms: 1.9, status: 'up' },
+              { ts: '2026-12-08T14:28:00Z', rtt_ms: 2.1, status: 'up' },
+            ],
+            recent_alerts: [
+              { id: 4009, severity: 'warning', status: 'open', title: 'OSPF retransmission limit', triggered_at: '2026-12-08T14:00:00Z' },
+            ],
+            recent_events: [
+              { id: 1022, severity: 'info', event_class: 'bgp', message: 'BGP neighbor established', occurred_at: '2026-12-08T14:15:00Z' },
+            ],
+          },
+        };
+      }
+      return { data: {} };
+    });
+    mockPost.mockResolvedValue({ data: { device: { id: 99, name: 'Edge-New-01' } } });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <DevicesPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('Core-Router-01')).toBeInTheDocument());
+
+    // Open DeviceDrawer by clicking the device row
+    fireEvent.click(screen.getByText('Core-Router-01'));
+    await waitFor(() => expect(screen.getByText('DEV-001 · Core-Router-01')).toBeInTheDocument());
+    expect(screen.getByText('HundredGigE0/0/0/0')).toBeInTheDocument();
+    expect(screen.getByText(/OSPF retransmission limit/)).toBeInTheDocument();
+    expect(screen.getByText('BGP neighbor established')).toBeInTheDocument();
+
+    // Open Add Device modal and prove R-SEC-18 authorization checkbox guards submission
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/i }));
+    await waitFor(() => expect(screen.getByText('Add Monitored Device')).toBeInTheDocument());
+
+    const submitBtn = screen.getByRole('button', { name: /Register Device/i });
+    expect(submitBtn).toBeDisabled();
+
+    fireEvent.change(screen.getByPlaceholderText('Core-Router-03'), { target: { value: 'Edge-New-01' } });
+    fireEvent.change(screen.getByPlaceholderText('10.0.0.3'), { target: { value: '10.0.9.10' } });
+    // Still disabled until authorization checkbox is explicitly ticked (R-SEC-18)
+    expect(submitBtn).toBeDisabled();
+
+    const authCheckbox = screen.getByRole('checkbox', { name: /Authorization attestation/i });
+    fireEvent.click(authCheckbox);
+    expect(submitBtn).not.toBeDisabled();
+
+    fireEvent.click(submitBtn);
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith(
+        '/api/v1/devices',
+        expect.objectContaining({ name: 'Edge-New-01', ip_address: '10.0.9.10' }),
+        expect.any(Object)
+      )
+    );
+  });
+
+  it('exercises SettingsPage Audit Trail drawer, User creation modal, and R-SEC-18 Subnet discovery target modal', async () => {
+    mockGet.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/settings') {
+        return {
+          data: {
+            meta: { data_mode: 'demo', as_of: '2026-12-08T14:28:45Z', freshness: 'fresh' },
+            revision: 7,
+            synced: true,
+            workers_total: 1,
+            workers_synced: 1,
+            settings: {
+              'general.cluster_name': 'NODE-EAST-CLUSTER',
+              'general.timezone': 'UTC',
+              'general.theme': 'dark',
+              'general.noc_domain': 'noc-core.enterprise.internal',
+              'polling.interval_sec': 5,
+              'realtime.flush_ms': 1000,
+              'discovery.protocols': { cdp: true, lldp: true, snmpv3: true, netflow: true },
+              'discovery.subnet_sweep_interval_min': 60,
+              'retention.hot_days': 90,
+              'retention.cold_archive_enabled': true,
+              'logs.anonymize': true,
+              'alerting.sensitivity': 'aggressive',
+              'alerting.flap_damping_enabled': true,
+              'alerting.auto_remediation_enabled': false,
+              'sla.p1_escalation_min': 15,
+              'sla.p2_escalation_min': 60,
+              'sla.auto_escalate': true,
+              'security.session_timeout_min': 30,
+              'security.mfa_enforced': false,
+              'security.enforcement_mode': 'ENFORCING_STRICT',
+            },
+            storage: { used_bytes: 1_561_306_112_000, quota_bytes: 2_199_023_255_552, pct: 71.0, headroom_bytes: 637_717_143_552 },
+            mfa: { enforced: false, label: 'NOT ENFORCED' },
+            integrity: { valid: true, checksum: 'sha256:abc1234567890def', verified_at: '2026-12-08T14:28:45Z' },
+          },
+        };
+      }
+      if (url === '/api/v1/users') {
+        return {
+          data: {
+            items: [{ id: 1, username: 'alex.rivera', email: 'alex@noc.demo', display_name: 'Alex Rivera', job_title: 'NOC Lead', role: 'admin', is_active: true, last_login_at: null }],
+          },
+        };
+      }
+      if (url === '/api/v1/subnets') {
+        return { data: { items: [{ id: 1, cidr: '10.0.0.0/24', label: 'Core', is_enabled: true, discovery_enabled: true, authorization_note: 'Lab', credential_profile_id: null, last_scan_at: null, last_sweep_summary: null }] } };
+      }
+      if (url === '/api/v1/credentials') return { data: { items: [] } };
+      if (url === '/api/v1/channels') return { data: { items: [] } };
+      if (url === '/api/v1/settings/audit') {
+        return {
+          data: {
+            total: 1,
+            items: [{ id: 1, actor_label: 'Alex Rivera', action: 'settings.update', entity_type: 'settings', entity_id: '7', ip: '127.0.0.1', created_at: '2026-12-08T14:20:00Z' }],
+          },
+        };
+      }
+      return { data: { items: [] } };
+    });
+    mockPost.mockResolvedValue({ data: { ok: true } });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('SYNCED')).toBeInTheDocument());
+
+    // Open Audit Trail drawer & verify audit entry loads
+    fireEvent.click(screen.getByRole('button', { name: /Audit Trail/i }));
+    await waitFor(() => expect(screen.getByText('Configuration & Security Audit Trail')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('settings.update')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /Close drawer/i }));
+
+    // Open Create User modal & verify password length guard before submit
+    fireEvent.click(screen.getByRole('button', { name: /Add RBAC user/i }));
+    await waitFor(() => expect(screen.getByText('Create RBAC User Account')).toBeInTheDocument());
+    const createUserBtn = screen.getByRole('button', { name: /^Create User$/i });
+    expect(createUserBtn).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText('j.chen'), { target: { value: 'ops.test' } });
+    fireEvent.change(screen.getByPlaceholderText('Jordan Chen'), { target: { value: 'Ops Tester' } });
+    fireEvent.change(screen.getByPlaceholderText('jordan@noc.corp'), { target: { value: 'ops.test@noc.corp' } });
+    fireEvent.change(screen.getByPlaceholderText('Min 12 chars + complexity'), { target: { value: 'StrongPass!2026#' } });
+    expect(createUserBtn).not.toBeDisabled();
+    fireEvent.click(createUserBtn);
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith(
+        '/api/v1/users',
+        expect.objectContaining({ username: 'ops.test', email: 'ops.test@noc.corp', role: 'operator' })
+      )
+    );
+
+    // Open Add Subnet / Target modal (R-SEC-18) & submit authorized subnet
+    fireEvent.click(screen.getByRole('button', { name: /\+ Add Monitored Subnet/i }));
+    await waitFor(() => expect(screen.getByText('Add Monitored Subnet, Device, or SNMPv3 Profile')).toBeInTheDocument());
+    fireEvent.change(screen.getByPlaceholderText('10.0.5.0/24'), { target: { value: '10.0.12.0/24' } });
+    fireEvent.change(screen.getByPlaceholderText('Branch Office VLAN-50'), { target: { value: 'Lab VLAN 12' } });
+    fireEvent.change(screen.getByPlaceholderText(/NETOPS-2026/i), { target: { value: 'NETOPS-2026-999' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /I confirm that I am authorized/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Authorize & Add Subnet/i }));
+    await waitFor(() =>
+      expect(mockPost).toHaveBeenCalledWith(
+        '/api/v1/subnets',
+        expect.objectContaining({ cidr: '10.0.12.0/24', authorized: true })
+      )
+    );
+
+    // Trigger Discover Now on subnet row (T-121)
+    fireEvent.click(screen.getByRole('button', { name: /Discover/i }));
+    await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/api/v1/subnets/1/discover', {}));
+  });
+});
