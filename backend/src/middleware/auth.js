@@ -1,7 +1,7 @@
 'use strict';
 // @ts-check
 
-const { modeKey } = require('../config/redis');
+const { modeKey, isRedisDisconnected } = require('../config/redis');
 const { PERMISSIONS, hasPermission } = require('../config/permissions');
 const { verifyAccessToken, isSessionRevoked } = require('../services/auth');
 const { logger } = require('../utils/logger');
@@ -37,7 +37,7 @@ async function loadAuthUser({ models, redis, env }, userId) {
   if (!Number.isInteger(userId) || userId <= 0) return null;
 
   const key = permCacheKey(env.DATA_MODE, userId);
-  if (redis) {
+  if (redis && !isRedisDisconnected(redis)) {
     try {
       const hit = await redis.get(key);
       if (hit) {
@@ -53,7 +53,7 @@ async function loadAuthUser({ models, redis, env }, userId) {
     attributes: ['id', 'username', 'email', 'role', 'display_name', 'job_title', 'is_active'],
   });
   if (!row) {
-    if (redis) {
+    if (redis && !isRedisDisconnected(redis)) {
       redis.set(key, JSON.stringify({ missing: true }), 'EX', 5).catch(() => {});
     }
     return null;
@@ -69,7 +69,7 @@ async function loadAuthUser({ models, redis, env }, userId) {
     is_active: Boolean(row.is_active),
   };
 
-  if (redis) {
+  if (redis && !isRedisDisconnected(redis)) {
     redis.set(key, JSON.stringify(snapshot), 'EX', PERM_CACHE_TTL_SEC).catch(() => {});
   }
   return snapshot;

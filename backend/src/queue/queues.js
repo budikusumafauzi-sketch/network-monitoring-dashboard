@@ -2,6 +2,7 @@
 // @ts-check
 
 const { Queue } = require('bullmq');
+const { isRedisDisconnected } = require('../config/redis');
 
 /**
  * Authoritative BullMQ queue catalog matching docs/ARCHITECTURE.md §9 (R-REL-04).
@@ -172,8 +173,22 @@ function createQueueRegistry({ env, connection, prefixOverride }) {
 
   async function pingQueues() {
     const start = Date.now();
+    if (isRedisDisconnected(connection)) {
+      return {
+        ok: false,
+        latency_ms: 0,
+        error: `queue redis ${connection ? connection.status : 'unavailable'}`,
+      };
+    }
+    let timer;
     try {
-      const pong = await connection.ping();
+      const pong = await Promise.race([
+        connection.ping(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('queue ping timeout')), 2000);
+          timer.unref();
+        }),
+      ]);
       return { ok: pong === 'PONG', latency_ms: Date.now() - start };
     } catch (err) {
       return {
@@ -181,6 +196,8 @@ function createQueueRegistry({ env, connection, prefixOverride }) {
         latency_ms: Date.now() - start,
         error: err instanceof Error ? err.message : 'queue ping failed',
       };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
 

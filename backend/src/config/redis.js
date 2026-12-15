@@ -120,19 +120,41 @@ async function closeRedis() {
 }
 
 /**
+ * Return true when an ioredis client has lost its connection and is reconnecting/closed,
+ * so read-through caches, rate limiters, and readiness checks fail fast instead of stalling
+ * in the offline queue (R-REL-13, R-REL-14, R-TEST-10).
+ * @param {any} client
+ */
+function isRedisDisconnected(client) {
+  return Boolean(!client || client.status === 'reconnecting' || client.status === 'close' || client.status === 'end');
+}
+
+/**
  * Ping Redis and report latency + status (R-REL-13).
  * @param {import('ioredis').Redis} [client]
  */
 async function pingRedis(client) {
   const c = client || getRedis();
   const start = Date.now();
+  if (isRedisDisconnected(c)) {
+    return {
+      ok: false,
+      latency_ms: 0,
+      db: (c && c.options && c.options.db) ?? 0,
+      error: `redis ${c ? c.status : 'unavailable'}`,
+    };
+  }
   try {
+    let timer;
     const pong = await Promise.race([
       c.ping(),
-      sleep(2000).then(() => {
-        throw new Error('redis ping timeout');
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('redis ping timeout')), 2000);
+        timer.unref();
       }),
-    ]);
+    ]).finally(() => {
+      if (timer) clearTimeout(timer);
+    });
     return {
       ok: pong === 'PONG',
       latency_ms: Date.now() - start,
@@ -178,6 +200,9 @@ async function getRedisMemory(client) {
  * @returns {Promise<T>}
  */
 async function cached(redis, key, ttlSec, loader, opts = {}) {
+  if (isRedisDisconnected(redis)) {
+    return loader();
+  }
   const lockTtlSec = opts.lockTtlSec || 10;
   const maxWaitMs = opts.maxWaitMs || 1500;
   const pollMs = opts.pollMs || 25;
@@ -242,6 +267,7 @@ module.exports = {
   getRedis,
   safeCloseRedis,
   closeRedis,
+  isRedisDisconnected,
   pingRedis,
   getRedisMemory,
   cached,

@@ -148,8 +148,15 @@ async function closeSequelize() {
 async function pingDb(seq) {
   const instance = seq || getSequelize();
   const start = Date.now();
+  let timer;
   try {
-    const [rows] = await instance.query('SELECT 1 AS ok, @@session.time_zone AS tz');
+    const [rows] = await Promise.race([
+      instance.query('SELECT 1 AS ok, @@session.time_zone AS tz'),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('db ping timeout')), 2000);
+        timer.unref();
+      }),
+    ]);
     const row = Array.isArray(rows) && rows.length > 0 ? /** @type {any} */ (rows[0]) : {};
     return {
       ok: Number(row.ok) === 1,
@@ -163,6 +170,8 @@ async function pingDb(seq) {
       timezone: null,
       error: err instanceof Error ? err.message : 'db ping failed',
     };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

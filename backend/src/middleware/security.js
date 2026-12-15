@@ -5,7 +5,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { RedisStore } = require('rate-limit-redis');
-const { modeKey } = require('../config/redis');
+const { modeKey, isRedisDisconnected } = require('../config/redis');
 
 /**
  * Helmet security headers tuned for the JSON/WebSocket API behind Nginx (R-SEC-13, R-API-08).
@@ -151,7 +151,12 @@ function makeLimiter(redis, mode, opts) {
     skip: opts.skip,
     store: new RedisStore({
       // @ts-ignore ioredis call signature matches RedisStore sendCommand
-      sendCommand: (...args) => redis.call(...args),
+      sendCommand: (...args) => {
+        if (isRedisDisconnected(redis)) {
+          return Promise.reject(new Error('redis unavailable'));
+        }
+        return redis.call(...args);
+      },
       prefix: `${mode}:rl:${opts.name}:`,
     }),
     handler: (_req, res) =>
@@ -250,6 +255,10 @@ function idempotency(redis, mode, opts = {}) {
 
     const userPart = req.user && req.user.id ? String(req.user.id) : 'anon';
     const redisKey = modeKey(mode, 'idem', scope, userPart, key);
+
+    if (isRedisDisconnected(redis)) {
+      return next();
+    }
 
     try {
       const cached = await redis.get(redisKey);

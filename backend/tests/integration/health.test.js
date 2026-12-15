@@ -8,6 +8,7 @@ const { createRedisClient, safeCloseRedis } = require('../../src/config/redis');
 const { getModels } = require('../../src/models');
 const authService = require('../../src/services/auth');
 const { createApp } = require('../../app');
+const { createQueueRegistry } = require('../../src/queue/queues');
 const { installShutdown } = require('../../src/platform/health');
 
 describe('integration: health probes, /api/meta, platform status & shutdown (T-014, R-REL-08/13)', () => {
@@ -108,6 +109,34 @@ describe('integration: health probes, /api/meta, platform status & shutdown (T-0
       .set('Authorization', `Bearer ${token}`);
     expect(sDeg.status).toBe(200);
     expect(sDeg.body.status).toBe('DEGRADED');
+
+    // Reconnecting ioredis + BullMQ client whose ping() would hang offline MUST fail fast (< 500 ms, R-TEST-10)
+    const hangingRedis = {
+      status: 'reconnecting',
+      options: { db: 1 },
+      ping: () => new Promise(() => {}),
+      call: () => new Promise(() => {}),
+      get: () => new Promise(() => {}),
+      exists: () => new Promise(() => {}),
+    };
+    const hangingQueues = createQueueRegistry({ env, connection: hangingRedis });
+    const fastFailApp = createApp({
+      env,
+      models,
+      redis: hangingRedis,
+      checkQueue: () => hangingQueues.pingQueues(),
+    });
+    const t0 = Date.now();
+    const fast503 = await request(fastFailApp).get('/health/ready');
+    expect(fast503.status).toBe(503);
+    expect(fast503.body.ready).toBe(false);
+    expect(fast503.body.components.queue.ok).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(1000);
+
+    const fastDev = await request(fastFailApp)
+      .get('/api/v1/devices?limit=5')
+      .set('Authorization', `Bearer ${token}`);
+    expect(fastDev.status).toBe(200);
   });
 
   it('installShutdown closes resources in deterministic order once and exits 0 (R-REL-08)', async () => {

@@ -4,7 +4,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { modeKey } = require('../config/redis');
+const { modeKey, isRedisDisconnected } = require('../config/redis');
 const { sha256Hex } = require('../utils/crypto');
 const { serializeUser } = require('../models');
 
@@ -181,7 +181,7 @@ async function markSessionRevoked(redis, env, sid) {
 }
 
 async function isSessionRevoked(redis, env, sid) {
-  if (!redis || !sid) return false;
+  if (!redis || !sid || isRedisDisconnected(redis)) return false;
   try {
     return (await redis.exists(revokedSessionKey(env, sid))) === 1;
   } catch (_err) {
