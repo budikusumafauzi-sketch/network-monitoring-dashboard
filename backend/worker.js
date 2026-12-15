@@ -44,6 +44,7 @@ const {
   readSubnetSweepIntervalMin,
 } = require('./src/services/discovery');
 const { recordEventLog, installApplicationLogSink } = require('./src/services/logs');
+const { runRetentionCycle } = require('./src/services/retention');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
@@ -478,6 +479,26 @@ async function startWorker() {
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-5m', { every: 300000 }, { name: 'rollup', data: { resolution: '5m' } });
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1h', { every: 900000 }, { name: 'rollup', data: { resolution: '1h' } });
     await upsertScheduler(aggregateQueue, env.DATA_MODE, 'agg-1d', { every: 3600000 }, { name: 'rollup', data: { resolution: '1d' } });
+
+    const maintenanceQueue = queues.get('maintenance');
+    const maintenanceWorker = createWorker(
+      'maintenance',
+      async (job) => {
+        if (job.name === 'retention') {
+          return runRetentionCycle({ sequelize, models, env, log });
+        }
+        return { skipped: true };
+      },
+      { env, connection: bullConn, log }
+    );
+    workers.push(maintenanceWorker);
+    await upsertScheduler(
+      maintenanceQueue,
+      env.DATA_MODE,
+      'daily-retention',
+      { pattern: '0 3 * * *' },
+      { name: 'retention', data: {} }
+    );
 
     await syncSchedulers();
     await recordCollectorHeartbeat({
