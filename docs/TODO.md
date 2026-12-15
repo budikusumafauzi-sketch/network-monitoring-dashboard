@@ -14,11 +14,11 @@
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1…5 | 22 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0-r1` (§2) |
 | P1 Monitoring + six pages | G1 | T-101…T-121 (21) + T-fix-6…10 | 21 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G1-r1` (§2) |
-| P2 Reliability + observability | G2 | T-201…T-210 (10) | 6 | 0 | ☐ in progress | — |
+| P2 Reliability + observability | G2 | T-201…T-210 (10) | 7 | 0 | ☐ in progress | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-207` · Last session: 2026-12-15 · Last commit: `T-206` · Mode under test: DEMO + LIVE
+Current task: `T-208` · Last session: 2026-12-15 · Last commit: `T-207` · Mode under test: DEMO + LIVE
 
 <sub>*All 22 P0 tasks + `T-fix-1…5` and all 21 P1 tasks + `T-fix-6…7` are `[x]` DONE locally; 4 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions check, `BLK-04` prod SMTP/Slack/PagerDuty creds, `BLK-05` physical LAN router/switch + Linux `network_mode: host`) are logged in §5 (`BLK-03` resolved in `T-fix-2`).</sub>
 
@@ -128,6 +128,7 @@ The agent never asks about these. Each row names the exact owner action; the sam
 | BLK-03 | T-019 / G0 | BLOCKED-EXTERNAL | Live Chrome DevTools screenshot of `https://localhost/` (`ENOENT: DevToolsActivePort`) | Superseded per owner G0 `FEEDBACK`: Playwright `1.65.2` with bundled Chromium installed in `frontend/` devDependencies | Verified live at `1292×860`: `DOKUMEN INFORMASI/_evidence/g0-login.png` & `g0-shell.png` captured cleanly (0 CSP/page errors) | resolved (T-fix-2) |
 | BLK-04 | T-103 | BLOCKED-EXTERNAL | External production SMTP, Slack webhook, and PagerDuty Events v2 routing key credentials | Configure SMTP env vars (`SMTP_HOST/PORT/USER/PASS/FROM`) and add/enable Slack/PagerDuty channels in Settings → Notifications once available | Email/Slack/PagerDuty channels show `Not Configured` in LIVE until configured; tested locally against mock TCP SMTP & mock HTTP HMAC receiver | open |
 | BLK-05 | T-119 | BLOCKED-EXTERNAL | Authorized physical LAN hardware (router/switch) with SNMPv3 `authPriv` user, syslog/NetFlow export, and Linux host (`network_mode: host`, `R-INF-04`) | On a Linux LAN host with authorized CIDR recorded in Settings (R-SEC-18), run `SKILL P-26`: (1) `ping -c 3 <ip>` vs UI RTT `±1ms`; (2) `snmpwalk -v3 -l authPriv -u <user> -a SHA-256 -A <auth> -x AES -X <priv> <ip> 1.3.6.1.2.1.1`; (3) trigger syslog event -> `EventLogs` `<=5s`; (4) `iperf3` -> `TrafficFlows`; (5) LLDP/CDP link unplug drill -> Topology down + alert; (6) interface down/restore -> auto-resolve | Simulator suite (`docker compose --profile test up -d snmpd-sim` + `protocols.sim.test.js`) proves all 5 protocols end-to-end into `noc_live` + REST API; unprobed LIVE hardware shows honest `Not Configured` / `Unsupported` chips | open |
+| BLK-06 | T-207 | BLOCKED-EXTERNAL | Remote `staging` / `production` SSH deployment target host and GitHub Environment secrets (`DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`) | In GitHub Repo Settings → Environments (`staging`, `production`), configure secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PATH`, ensure target Linux host has Docker Compose + `.env.<env>`, then push tag `git tag v1.0.0 && git push origin v1.0.0` (or trigger `Deploy & Rollback` workflow with `action=rollback`) | `.github/workflows/deploy.yml` validated locally (`js-yaml` + `docker compose prod config`) and full tag-based rollout (`v1.0.0-rc2`) -> rollback (`v1.0.0-rc1`) proven locally on Compose (`HEALTH=200`, `META=200`) | open |
 
 Likely entries to watch for: DESIGN MASTER images absent (T-118) · Linux host/real device for ICMP/SNMP/syslog/flow/LLDP tests (T-119) · SMTP, Slack, PagerDuty credentials (T-103) · S3 bucket (T-203) · TLS certificate/domain (T-020, T-210) · GitHub Actions/remote host access (T-021, T-207).
 

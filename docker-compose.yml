@@ -133,7 +133,7 @@ services:
     logging: *default-logging
 
   migrate:
-    image: noc-backend:local
+    image: ${NOC_BACKEND_IMAGE:-noc-backend}:${NOC_IMAGE_TAG:-local}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -163,7 +163,7 @@ services:
     logging: *default-logging
 
   api:
-    image: noc-backend:local
+    image: ${NOC_BACKEND_IMAGE:-noc-backend}:${NOC_IMAGE_TAG:-local}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -211,7 +211,7 @@ services:
     logging: *default-logging
 
   worker:
-    image: noc-backend:local
+    image: ${NOC_BACKEND_IMAGE:-noc-backend}:${NOC_IMAGE_TAG:-local}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -267,7 +267,7 @@ services:
     logging: *default-logging
 
   collector:
-    image: noc-backend:local
+    image: ${NOC_BACKEND_IMAGE:-noc-backend}:${NOC_IMAGE_TAG:-local}
     build:
       context: ./backend
       dockerfile: Dockerfile
@@ -309,7 +309,7 @@ services:
     logging: *default-logging
 
   web:
-    image: noc-web:local
+    image: ${NOC_WEB_IMAGE:-noc-web}:${NOC_IMAGE_TAG:-local}
     build:
       context: .
       dockerfile: frontend/Dockerfile
