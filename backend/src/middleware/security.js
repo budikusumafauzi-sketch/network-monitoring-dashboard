@@ -6,6 +6,56 @@ const helmet = require('helmet');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { RedisStore } = require('rate-limit-redis');
 const { modeKey, isRedisDisconnected } = require('../config/redis');
+const { logger } = require('../utils/logger');
+
+const SAFE_READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** @type {Map<string, number>} */
+const rateLimitDegradedByKey = new Map();
+let rateLimitDegradedTotal = 0;
+/** @type {Array<(limiter: string, method: string) => void>} */
+const rateLimitDegradedListeners = [];
+
+/**
+ * Record a read-only rate-limit degradation event when Redis is unavailable (T-fix-8).
+ * Listeners allow Prometheus (`prom-client`, T-202) to observe the counter without circular imports.
+ * @param {string} limiter
+ * @param {string} method
+ */
+function recordRateLimitRedisDegraded(limiter, method) {
+  const m = String(method || 'GET').toUpperCase();
+  const key = `${limiter}:${m}`;
+  rateLimitDegradedTotal += 1;
+  rateLimitDegradedByKey.set(key, (rateLimitDegradedByKey.get(key) || 0) + 1);
+  for (const fn of rateLimitDegradedListeners) {
+    try {
+      fn(limiter, m);
+    } catch (_err) {
+      // Never break request handling on metric listener failure
+    }
+  }
+}
+
+function getRateLimitDegradedStats() {
+  return {
+    total: rateLimitDegradedTotal,
+    by_key: Object.fromEntries(rateLimitDegradedByKey.entries()),
+  };
+}
+
+function resetRateLimitDegradedStats() {
+  rateLimitDegradedTotal = 0;
+  rateLimitDegradedByKey.clear();
+}
+
+/** @param {(limiter: string, method: string) => void} fn */
+function onRateLimitRedisDegraded(fn) {
+  rateLimitDegradedListeners.push(fn);
+  return () => {
+    const idx = rateLimitDegradedListeners.indexOf(fn);
+    if (idx !== -1) rateLimitDegradedListeners.splice(idx, 1);
+  };
+}
 
 /**
  * Helmet security headers tuned for the JSON/WebSocket API behind Nginx (R-SEC-13, R-API-08).
@@ -134,19 +184,24 @@ function clientIpKey(req) {
 }
 
 /**
- * Build a Redis-backed rate limiter with uniform 429 JSON error (SKILL P-13, R-SEC-15).
- * Passes through if Redis is temporarily unreachable so historical DB reads keep serving (R-REL-14).
+ * Build a Redis-backed rate limiter with uniform 429 JSON error (SKILL P-13, R-SEC-15, T-fix-8).
+ * Redis outage behavior (T-fix-8):
+ * - Auth endpoints (`login`, `refresh`), sensitive endpoints (`allowReadDegrade: false`), and ALL
+ *   mutating HTTP methods (`POST`, `PUT`, `PATCH`, `DELETE`) FAIL CLOSED with `503 SERVICE_UNAVAILABLE`.
+ * - Safe read methods (`GET`, `HEAD`, `OPTIONS`) on general limiters (`allowReadDegrade: true`) degrade
+ *   to Nginx edge limits (`R-REL-14`, `R-SEC-16`) with a structured Pino `warn` log and metric counter.
  * @param {import('ioredis').Redis} redis
  * @param {'demo' | 'live'} mode
- * @param {{ name: string, windowMs: number, limit: number, keyGenerator?: (req: any) => string, skip?: (req: any) => boolean }} opts
+ * @param {{ name: string, windowMs: number, limit: number, allowReadDegrade?: boolean, keyGenerator?: (req: any) => string, skip?: (req: any) => boolean }} opts
  */
 function makeLimiter(redis, mode, opts) {
-  return rateLimit({
+  const allowReadDegrade = opts.allowReadDegrade !== false;
+  const inner = rateLimit({
     windowMs: opts.windowMs,
     limit: opts.limit,
     standardHeaders: 'draft-7',
     legacyHeaders: false,
-    passOnStoreError: true,
+    passOnStoreError: false,
     keyGenerator: opts.keyGenerator || ((req) => clientIpKey(req)),
     skip: opts.skip,
     store: new RedisStore({
@@ -166,6 +221,57 @@ function makeLimiter(redis, mode, opts) {
         message: 'Too many requests',
       }),
   });
+
+  const handleRedisUnavailable = (req, res, next, reason) => {
+    const method = String(req.method || 'GET').toUpperCase();
+    const canDegrade = allowReadDegrade && SAFE_READ_METHODS.has(method);
+    const reqLog = req.log || logger;
+
+    if (canDegrade) {
+      recordRateLimitRedisDegraded(opts.name, method);
+      reqLog.warn(
+        {
+          event: 'rate_limit_redis_degraded',
+          limiter: opts.name,
+          method,
+          path: req.originalUrl || req.path,
+          req_id: req.id ? String(req.id) : null,
+          fallback: 'nginx_edge_limits',
+          reason,
+        },
+        'Redis unavailable: rate limiting degraded to Nginx edge limits for read request'
+      );
+      return next();
+    }
+
+    reqLog.warn(
+      {
+        event: 'rate_limit_redis_fail_closed',
+        limiter: opts.name,
+        method,
+        path: req.originalUrl || req.path,
+        req_id: req.id ? String(req.id) : null,
+        reason,
+      },
+      'Redis unavailable: failing closed on rate-limited auth or mutating request'
+    );
+    return res.status(503).json({
+      success: false,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'Rate-limit state store temporarily unavailable',
+    });
+  };
+
+  return (req, res, next) => {
+    if (opts.skip && opts.skip(req)) return next();
+    if (isRedisDisconnected(redis)) {
+      return handleRedisUnavailable(req, res, next, `redis ${redis ? redis.status : 'missing'}`);
+    }
+    return inner(req, res, (err) => {
+      if (!err) return next();
+      return handleRedisUnavailable(req, res, next, err instanceof Error ? err.message : 'redis store error');
+    });
+  };
 }
 
 /**
@@ -182,46 +288,54 @@ function createRateLimiters(redis, env) {
       name: 'global',
       windowMs: 60 * 1000,
       limit: env.RATE_LIMIT_GLOBAL_MAX,
+      allowReadDegrade: true,
       skip: (req) => req.path.startsWith('/health/'),
     }),
     authUser: makeLimiter(redis, mode, {
       name: 'auth-user',
       windowMs: 60 * 1000,
       limit: env.RATE_LIMIT_AUTH_USER_MAX,
+      allowReadDegrade: true,
       keyGenerator: userOrIp,
     }),
     login: makeLimiter(redis, mode, {
       name: 'login',
       windowMs: env.RATE_LIMIT_LOGIN_WINDOW_MIN * 60 * 1000,
       limit: env.RATE_LIMIT_LOGIN_MAX,
+      allowReadDegrade: false,
     }),
     refresh: makeLimiter(redis, mode, {
       name: 'refresh',
       windowMs: 60 * 1000,
       limit: env.RATE_LIMIT_REFRESH_MAX,
+      allowReadDegrade: false,
     }),
     pollNow: makeLimiter(redis, mode, {
       name: 'poll-now',
       windowMs: 60 * 1000,
       limit: env.RATE_LIMIT_POLL_MAX,
+      allowReadDegrade: false,
       keyGenerator: userOrIp,
     }),
     exportData: makeLimiter(redis, mode, {
       name: 'export',
       windowMs: 60 * 60 * 1000,
       limit: env.RATE_LIMIT_EXPORT_MAX,
+      allowReadDegrade: false,
       keyGenerator: userOrIp,
     }),
     search: makeLimiter(redis, mode, {
       name: 'search',
       windowMs: 60 * 1000,
       limit: env.RATE_LIMIT_SEARCH_MAX,
+      allowReadDegrade: true,
       keyGenerator: userOrIp,
     }),
     settingsWrite: makeLimiter(redis, mode, {
       name: 'settings',
       windowMs: 60 * 1000,
       limit: env.RATE_LIMIT_SETTINGS_MAX,
+      allowReadDegrade: false,
       keyGenerator: userOrIp,
     }),
   };
@@ -257,7 +371,11 @@ function idempotency(redis, mode, opts = {}) {
     const redisKey = modeKey(mode, 'idem', scope, userPart, key);
 
     if (isRedisDisconnected(redis)) {
-      return next();
+      return res.status(503).json({
+        success: false,
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Idempotency state store temporarily unavailable',
+      });
     }
 
     try {
@@ -294,4 +412,7 @@ module.exports = {
   makeLimiter,
   createRateLimiters,
   idempotency,
+  getRateLimitDegradedStats,
+  resetRateLimitDegradedStats,
+  onRateLimitRedisDegraded,
 };

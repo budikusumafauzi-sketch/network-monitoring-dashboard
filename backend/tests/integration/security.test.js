@@ -1,9 +1,12 @@
 'use strict';
 
+const { PassThrough } = require('stream');
 const express = require('express');
 const request = require('supertest');
 const { getEnv, resetEnvCache } = require('../../src/config/env');
+const { getSequelize, closeSequelize } = require('../../src/config/database');
 const { createRedisClient, safeCloseRedis } = require('../../src/config/redis');
+const { getModels } = require('../../src/models');
 const { createLogger, createHttpLogger } = require('../../src/utils/logger');
 const {
   buildHelmet,
@@ -11,8 +14,13 @@ const {
   checkJsonDepth,
   makeLimiter,
   idempotency,
+  getRateLimitDegradedStats,
+  resetRateLimitDegradedStats,
+  onRateLimitRedisDegraded,
 } = require('../../src/middleware/security');
 const { errorHandler, notFoundHandler } = require('../../src/middleware/errorHandler');
+const authService = require('../../src/services/auth');
+const { createApp } = require('../../app');
 
 describe('integration: HTTP security stack (T-012, R-SEC-12/13/15/25, D-08, D-18)', () => {
   let redis;
@@ -165,5 +173,148 @@ describe('integration: HTTP security stack (T-012, R-SEC-12/13/15/25, D-08, D-18
 
     const bad = await request(app).post('/idem').set('Idempotency-Key', 'x');
     expect(bad.status).toBe(400);
+  });
+
+  it('T-fix-8: fails closed (503) on login/refresh/lockout/mutations & enforces MySQL session revocation while degrading read-only rate limits with log + metric when Redis is down', async () => {
+    const testEnv = { ...env, LOG_LEVEL: 'warn', COOKIE_SECURE: false };
+    const sequelize = getSequelize(testEnv);
+    const models = getModels(sequelize);
+    const pw = 'StrongRedisDown!2026#';
+    const user = await models.User.create({
+      username: `rdsec_${prefixSuffix}`,
+      email: `rdsec_${prefixSuffix}@example.test`,
+      password_hash: await authService.hashPassword(pw),
+      role: 'admin',
+      display_name: 'Redis Down Security Tester',
+    });
+
+    const logLines = [];
+    const logStream = new PassThrough();
+    logStream.on('data', (chunk) => {
+      for (const line of chunk.toString('utf8').split('\n')) {
+        if (line.trim()) {
+          try {
+            logLines.push(JSON.parse(line));
+          } catch (_e) {
+            // ignore non-JSON
+          }
+        }
+      }
+    });
+    const captureLog = createLogger({ level: 'warn', mode: 'demo', service: 'noc-api' }, logStream);
+
+    const observedMetrics = [];
+    const unsub = onRateLimitRedisDegraded((limiter, method) => {
+      observedMetrics.push({ limiter, method });
+    });
+    resetRateLimitDegradedStats();
+
+    try {
+      // 1. Issue two real sessions while Redis is healthy; revoke session B via logout
+      const healthyApp = createApp({ env: testEnv, models, redis, log: captureLog });
+      const loginA = await request(healthyApp).post('/api/auth/login').send({ email: user.email, password: pw });
+      expect(loginA.status).toBe(200);
+      const tokenA = loginA.body.access_token;
+      const cookieA = loginA.headers['set-cookie'];
+
+      const loginB = await request(healthyApp).post('/api/auth/login').send({ email: user.email, password: pw });
+      expect(loginB.status).toBe(200);
+      const tokenB = loginB.body.access_token;
+      const cookieB = loginB.headers['set-cookie'];
+
+      const logoutB = await request(healthyApp)
+        .post('/api/auth/logout')
+        .set('Authorization', `Bearer ${tokenB}`)
+        .set('Cookie', cookieB)
+        .set('X-Requested-With', 'noc');
+      expect(logoutB.status).toBe(200);
+
+      // 2. Simulate disconnected Redis (status='reconnecting', all commands hanging/unavailable)
+      const downRedis = {
+        status: 'reconnecting',
+        options: { db: 1 },
+        ping: () => new Promise(() => {}),
+        call: () => new Promise(() => {}),
+        get: () => new Promise(() => {}),
+        incr: () => new Promise(() => {}),
+        expire: () => new Promise(() => {}),
+        exists: () => new Promise(() => {}),
+      };
+      const downApp = createApp({ env: testEnv, models, redis: downRedis, log: captureLog });
+
+      // 2a. Login MUST fail closed (503) — both HTTP and direct service/lockout calls (no bypass!)
+      const loginDown = await request(downApp).post('/api/auth/login').send({ email: user.email, password: pw });
+      expect(loginDown.status).toBe(503);
+      expect(loginDown.body.code).toBe('SERVICE_UNAVAILABLE');
+      await expect(
+        authService.login({ models, redis: downRedis, env: testEnv }, { email: user.email, password: pw })
+      ).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+      await expect(authService.getLockoutCount(downRedis, testEnv, user.email)).rejects.toMatchObject({ status: 503 });
+      await expect(authService.incrementLockout(downRedis, testEnv, user.email)).rejects.toMatchObject({ status: 503 });
+
+      // 2b. Refresh MUST fail closed (503) — both HTTP and direct service call
+      const refreshDown = await request(downApp)
+        .post('/api/auth/refresh')
+        .set('Cookie', cookieA)
+        .set('X-Requested-With', 'noc');
+      expect(refreshDown.status).toBe(503);
+      expect(refreshDown.body.code).toBe('SERVICE_UNAVAILABLE');
+      await expect(
+        authService.rotateRefresh({ models, redis: downRedis, env: testEnv }, { presentedToken: 'dummy-token' })
+      ).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
+
+      // 2c. Revoked session B MUST return 401 via MySQL RefreshTokens fallback (zero revocation bypass!)
+      const revokedRead = await request(downApp)
+        .get('/api/v1/devices?limit=5')
+        .set('Authorization', `Bearer ${tokenB}`);
+      expect(revokedRead.status).toBe(401);
+      expect(revokedRead.body.code).toBe('UNAUTHORIZED');
+
+      // 2d. Mutating endpoints & sensitive allowReadDegrade=false endpoints MUST fail closed (503)
+      const mutPost = await request(downApp)
+        .post('/api/v1/devices')
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({ name: 'Should-Fail', ip_address: '10.9.9.9', device_type: 'router' });
+      expect(mutPost.status).toBe(503);
+      expect(mutPost.body.code).toBe('SERVICE_UNAVAILABLE');
+
+      const pollDown = await request(downApp)
+        .post('/api/v1/monitoring/poll-now')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(pollDown.status).toBe(503);
+
+      const exportDown = await request(downApp)
+        .get('/api/v1/devices/export?format=json')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(exportDown.status).toBe(503);
+
+      // 2e. Active session A safe READ request degrades to Nginx limits (200) + emits Pino warn log + increments metric
+      const beforeCount = getRateLimitDegradedStats().total;
+      const activeRead = await request(downApp)
+        .get('/api/v1/devices?limit=5')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(activeRead.status).toBe(200);
+
+      const afterStats = getRateLimitDegradedStats();
+      expect(afterStats.total).toBeGreaterThan(beforeCount);
+      expect(observedMetrics.some((m) => m.method === 'GET' && (m.limiter === 'global' || m.limiter === 'auth-user'))).toBe(true);
+
+      const degradedLog = logLines.find(
+        (entry) => entry.event === 'rate_limit_redis_degraded' && entry.fallback === 'nginx_edge_limits' && entry.method === 'GET'
+      );
+      expect(degradedLog).toBeTruthy();
+
+      const failClosedLog = logLines.find((entry) => entry.event === 'rate_limit_redis_fail_closed');
+      expect(failClosedLog).toBeTruthy();
+
+      const readyDown = await request(downApp).get('/health/ready');
+      expect(readyDown.status).toBe(503);
+      expect(readyDown.body.components.redis.rate_limit_degraded_total).toBeGreaterThan(0);
+    } finally {
+      unsub();
+      await models.RefreshToken.destroy({ where: { user_id: user.id } });
+      await user.destroy();
+      await closeSequelize();
+    }
   });
 });

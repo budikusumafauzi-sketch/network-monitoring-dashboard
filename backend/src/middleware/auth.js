@@ -98,7 +98,7 @@ async function verifyAndLoadUser(deps, token) {
     });
   }
 
-  if (await isSessionRevoked(deps.redis, deps.env, claims.sid)) {
+  if (await isSessionRevoked(deps.redis, deps.env, claims.sid, deps.models)) {
     throw Object.assign(new Error('Session has been revoked'), {
       status: 401,
       code: 'UNAUTHORIZED',

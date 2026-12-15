@@ -3,6 +3,7 @@
 
 const { pingDb, getPoolStats } = require('../config/database');
 const { pingRedis, modeKey } = require('../config/redis');
+const { getRateLimitDegradedStats } = require('../middleware/security');
 const pkg = require('../../package.json');
 
 /**
@@ -109,7 +110,7 @@ async function evaluateReadiness(deps) {
     reasons,
     components: {
       mysql: { ...db, pool },
-      redis: rd,
+      redis: { ...rd, rate_limit_degraded_total: getRateLimitDegradedStats().total },
       queue,
       worker,
       collectors,

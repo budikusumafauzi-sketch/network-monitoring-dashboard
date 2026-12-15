@@ -292,6 +292,21 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: R-REL-13, R-REL-14, R-TEST-10, WORKFLOW §6 G1.
   Do: bound readiness pings to 2 s and short-circuit disconnected ioredis clients so outages degrade cleanly without 504 timeouts; add regression test and re-run live resilience drill.
 
+- [x] **T-fix-8 Security hardening of Redis-down behavior (fail-closed auth/lockout/mutations, read-only rate-limit degradation with log & metric)** · M · deps T-fix-7 — *Evidence (2026-12-15): hardened `src/services/auth.js`, `src/middleware/{auth,security}.js`, and `src/platform/health.js`: while Redis is down, `login`, `refresh`, `getLockoutCount`/`incrementLockout`, `idempotency`, sensitive endpoints (`export`, `poll-now`, `settings`), and ALL mutating HTTP methods (`POST`/`PUT`/`PATCH`/`DELETE`) fail closed with `503 SERVICE_UNAVAILABLE` (0 bypass); `isSessionRevoked` falls back to MySQL `RefreshTokens` so logged-out/revoked sessions still return `401`; safe read methods (`GET`/`HEAD`/`OPTIONS`) on general limiters degrade to Nginx edge limits (`R-REL-14`) while emitting structured Pino `warn` (`event: 'rate_limit_redis_degraded'`) and incrementing `rate_limit_degraded_total` (exposed via `/health/ready` & listener hook for Prometheus `T-202`). Verified: BE `eslint=0`, `security.test.js` (6/6 incl. new `T-fix-8` integration test), `health.test.js` (3/3), `auth.test.js` (4/4) — 13/13 passed (`8.85s`). Decision logged in `TODO.md §3`.*
+  Refs: owner G1 `FEEDBACK`, R-SEC-04/06/15/16, R-REL-14, R-OBS-03.
+  Do: enforce fail-closed `503 SERVICE_UNAVAILABLE` when Redis is down for `POST /api/auth/login`, `POST /api/auth/refresh`, lockout checks, and mutating endpoints (`POST`/`PUT`/`PATCH`/`DELETE`); check session revocation against MySQL `RefreshTokens` when Redis is down (zero revocation bypass); allow rate-limit degradation to Nginx limits ONLY on safe read requests (`GET`/`HEAD`/`OPTIONS`) with a structured Pino `warn` log line and counter metric `noc_rate_limit_redis_degraded_total`; add integration tests covering all 5 flows and log the decision in `TODO.md §3`.
+  AC: while Redis is down: login=503, refresh=503, lockout fails closed (503), revoked session returns 401 (never bypassed), mutating rate-limited request=503, read request=200 with structured warn log + incremented degradation metric.
+
+- [ ] **T-fix-9 Visual QA transparency (`maskedAreaPct`, masked & unmasked ratios, mask audit & justification)** · S · deps T-118
+  Refs: owner G1 `FEEDBACK`, R-TEST-07, WORKFLOW §8, DESIGN §11.
+  Do: update `scripts/visual-diff.js` to compute exact per-page `maskedAreaPct`, keep masks strictly on dynamic regions (clock, timestamps, chart plot areas, tickers), tighten any overly broad masks, emit `maskJustification` in `report.json` whenever `maskedAreaPct > 15%`, record both masked and unmasked diff ratios clearly, and re-run visual QA against live Compose DEMO.
+  AC: `report.json` includes `maskedAreaPct`, `maskedRatio`, `unmaskedRatio`, `rawRatio`, and explicit justifications for any page > 15% masked; `overallPass: true`.
+
+- [ ] **T-fix-10 Full backend + frontend coverage re-run on final G1-r1 code & re-tag `checkpoint/G1-r1`** · S · deps T-fix-8, T-fix-9
+  Refs: owner G1 `FEEDBACK`, R-TEST-01, WORKFLOW §6 G1.
+  Do: re-run FULL backend suite (`31/31` files with `SNMP_SIM_REQUIRED=1` + `snmpd-sim`) and FULL frontend suite with `--coverage` after `T-fix-8`/`T-fix-9`, record exact measured overall and domain-logic coverage percentages in `TODO.md §2`, rebuild/re-verify live resilience drill + Trivy 0 CVEs, and tag `checkpoint/G1-r1`.
+  AC: exact measured coverage recorded (domain >= 90%, overall >= 70%), 100% tests passing, live Redis-down drill confirms `login=503` + `GET /devices=200`.
+
 **GATE G1** (WORKFLOW §6) — then the checkpoint report and **STOP for owner review** (§6a).
 
 ---

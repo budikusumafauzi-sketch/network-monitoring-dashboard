@@ -171,43 +171,94 @@ function revokedSessionKey(env, sid) {
   return modeKey(env.DATA_MODE, 'sess', 'revoked', sid);
 }
 
-async function markSessionRevoked(redis, env, sid) {
-  if (!redis || !sid) return;
+function redisUnavailableAuthError() {
+  return Object.assign(new Error('Authentication state store temporarily unavailable'), {
+    status: 503,
+    code: 'SERVICE_UNAVAILABLE',
+  });
+}
+
+async function assertRedisForAuth(redis) {
+  if (!redis || isRedisDisconnected(redis)) {
+    throw redisUnavailableAuthError();
+  }
   try {
-    await redis.set(revokedSessionKey(env, sid), '1', 'EX', env.ACCESS_TTL_MIN * 60 + 30);
-  } catch (_err) {
-    // Graceful degradation if Redis is temporarily down
+    if (typeof redis.ping === 'function') {
+      const pong = await redis.ping();
+      if (pong !== 'PONG') throw redisUnavailableAuthError();
+    } else if (typeof redis.get === 'function') {
+      await redis.get('noc:auth:health');
+    } else {
+      throw redisUnavailableAuthError();
+    }
+  } catch (err) {
+    if (err && err.status === 503) throw err;
+    throw redisUnavailableAuthError();
   }
 }
 
-async function isSessionRevoked(redis, env, sid) {
-  if (!redis || !sid || isRedisDisconnected(redis)) return false;
+async function markSessionRevoked(redis, env, sid) {
+  if (!redis || !sid || isRedisDisconnected(redis)) return;
   try {
-    return (await redis.exists(revokedSessionKey(env, sid))) === 1;
+    await redis.set(revokedSessionKey(env, sid), '1', 'EX', env.ACCESS_TTL_MIN * 60 + 30);
   } catch (_err) {
-    return false;
+    // Graceful degradation if Redis is temporarily down; MySQL RefreshTokens already holds revoked_at
+  }
+}
+
+/**
+ * Check whether a session (`sid` = `RefreshTokens.family_id`) has been revoked (R-SEC-04).
+ * Uses Redis fast-path when available; when Redis is down, falls back to MySQL `RefreshTokens`
+ * so logged-out or reuse-revoked sessions are NEVER accepted during a Redis outage (T-fix-8).
+ */
+async function isSessionRevoked(redis, env, sid, models) {
+  if (!sid) return false;
+  if (redis && !isRedisDisconnected(redis)) {
+    try {
+      return (await redis.exists(revokedSessionKey(env, sid))) === 1;
+    } catch (_err) {
+      // Fall through to MySQL revocation check when Redis command fails
+    }
+  }
+  if (!models || !models.RefreshToken) {
+    // No DB handle available to verify revocation while Redis is down -> fail closed
+    throw redisUnavailableAuthError();
+  }
+  try {
+    const rows = await models.RefreshToken.findAll({
+      where: { family_id: sid },
+      attributes: ['id', 'revoked_at'],
+    });
+    if (rows.length === 0) return false;
+    return !rows.some((r) => r.revoked_at === null);
+  } catch (_err) {
+    throw redisUnavailableAuthError();
   }
 }
 
 async function incrementLockout(redis, env, email) {
-  if (!redis) return 0;
+  if (!redis || isRedisDisconnected(redis)) {
+    throw redisUnavailableAuthError();
+  }
   const key = lockoutKey(env, email);
   try {
     const count = await redis.incr(key);
     await redis.expire(key, env.RATE_LIMIT_LOCKOUT_MIN * 60);
     return count;
   } catch (_err) {
-    return 0;
+    throw redisUnavailableAuthError();
   }
 }
 
 async function getLockoutCount(redis, env, email) {
-  if (!redis) return 0;
+  if (!redis || isRedisDisconnected(redis)) {
+    throw redisUnavailableAuthError();
+  }
   try {
     const val = await redis.get(lockoutKey(env, email));
     return val ? Number(val) : 0;
   } catch (_err) {
-    return 0;
+    throw redisUnavailableAuthError();
   }
 }
 
@@ -334,6 +385,8 @@ async function login({ models, redis, env }, { email, password, ip, userAgent, r
  * Commits family revocation BEFORE throwing on reuse so InnoDB never rolls back the revocation.
  */
 async function rotateRefresh({ models, redis, env }, { presentedToken, ip, userAgent, requestId }) {
+  // Fail closed when Redis is unavailable so refresh rate-limiting & revocation cache cannot be bypassed (T-fix-8)
+  await assertRedisForAuth(redis);
   if (!presentedToken || typeof presentedToken !== 'string') {
     throw Object.assign(new Error('Refresh token missing'), { status: 401, code: 'UNAUTHORIZED' });
   }
@@ -641,6 +694,8 @@ module.exports = {
   writeAudit,
   markSessionRevoked,
   isSessionRevoked,
+  getLockoutCount,
+  incrementLockout,
   login,
   rotateRefresh,
   logout,
