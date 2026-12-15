@@ -14,6 +14,7 @@ const {
   resolveByDedupKey,
   sweepSlaEscalations,
   triggerRemediationWebhook,
+  handleDeviceStatusTransition,
 } = require('../../src/services/alerts');
 const { assertSafeWebhookUrl, dispatchAlertNotification } = require('../../src/services/notifier');
 const { createOutboxDispatcher } = require('../../src/queue/outbox');
@@ -396,5 +397,72 @@ describe('integration: Alert engine (20-tx race), outbox, notifier (HTTP HMAC + 
     const ruleList = await request(app).get('/api/v1/alert-rules').set('Authorization', `Bearer ${userToken}`);
     expect(ruleList.status).toBe(200);
     expect(ruleList.body.items.length).toBeGreaterThanOrEqual(1);
+
+    // Duplicate rule name returns 409, update & delete work for admin
+    const ruleDup = await request(app)
+      .post('/api/v1/alert-rules')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: `r_${tag}`, rule_type: 'cpu_high', params: { threshold_pct: 90 } });
+    expect(ruleDup.status).toBe(409);
+
+    const ruleUpd = await request(app)
+      .put(`/api/v1/alert-rules/${ruleOk.body.rule.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ is_enabled: false, params: { threshold_pct: 95 } });
+    expect(ruleUpd.status).toBe(200);
+    expect(ruleUpd.body.rule.is_enabled).toBe(false);
+
+    const ruleDel = await request(app)
+      .delete(`/api/v1/alert-rules/${ruleOk.body.rule.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(ruleDel.status).toBe(200);
+    expect(ruleDel.body.deleted).toBe(true);
+    cleanup.ruleIds.pop();
+
+    // Assignees endpoint (UA-9) + Operator bulk Ack Warnings (AL-04) + ICMP->Alert bridge
+    const assignees = await request(app).get('/api/v1/alerts/assignees').set('Authorization', `Bearer ${userToken}`);
+    expect(assignees.status).toBe(200);
+    expect(assignees.body.items.length).toBeGreaterThanOrEqual(1);
+
+    const warnBulk = await openAlert(
+      { models, redis, env },
+      {
+        device_id: testDevice.id,
+        severity: 'warning',
+        priority: 'P2',
+        title: 'Bulk ack target warning',
+        message: 'Warning pending bulk ack',
+        dedup_key: `bulk-warn:${tag}`,
+        bypassFlap: true,
+      }
+    );
+    const bulkAck = await request(app).post('/api/v1/alerts/ack-warnings').set('Authorization', `Bearer ${operatorToken}`);
+    expect(bulkAck.status).toBe(200);
+    expect(bulkAck.body.ids).toContain(warnBulk.alert.id);
+    await resolveByDedupKey({ models, redis, env }, `bulk-warn:${tag}`, 'Cleanup after bulk ack');
+
+    const downEvt = await handleDeviceStatusTransition(
+      { models, redis, env },
+      {
+        device: testDevice,
+        probe: { packet_loss_pct: 100, probes_sent: 3, probes_lost: 3, error_code: 'ERR_TIMEOUT' },
+        wentDown: true,
+        recovered: false,
+      }
+    );
+    expect(downEvt && downEvt.alert && downEvt.alert.status).toBe('open');
+    const recEvt = await handleDeviceStatusTransition(
+      { models, redis, env },
+      {
+        device: testDevice,
+        probe: { latency_ms: 4.2, packet_loss_pct: 0, probes_sent: 3, probes_lost: 0 },
+        wentDown: false,
+        recovered: true,
+      }
+    );
+    expect(recEvt && recEvt.status).toBe('resolved');
+    expect(
+      await handleDeviceStatusTransition({ models, redis, env }, { device: testDevice, probe: {}, wentDown: false, recovered: false })
+    ).toBeNull();
   });
 });
