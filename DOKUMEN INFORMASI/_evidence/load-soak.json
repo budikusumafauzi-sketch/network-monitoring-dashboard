@@ -1,0 +1,131 @@
+{
+  "generated_at": "2026-12-15T15:46:15.703Z",
+  "node_version": "v24.19.0",
+  "profiles": {
+    "http_overview_cached": {
+      "connections": 100,
+      "duration_sec": 12,
+      "requests_total": 12216,
+      "req_per_sec_avg": 1018,
+      "latency_ms": {
+        "p50": 79,
+        "p95": 219,
+        "p99": 731,
+        "avg": 97.94
+      },
+      "status_2xx": 12216,
+      "non_2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "target_p95_ms": 100,
+      "pass": true
+    },
+    "http_devices_db": {
+      "connections": 50,
+      "duration_sec": 10,
+      "requests_total": 2493,
+      "req_per_sec_avg": 249.3,
+      "latency_ms": {
+        "p50": 194,
+        "p95": 243,
+        "p99": 259,
+        "avg": 198.24
+      },
+      "status_2xx": 2493,
+      "non_2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "target_p95_ms": 300,
+      "pass": true
+    },
+    "websocket_soak": {
+      "target_clients": 200,
+      "connected_and_acked": 200,
+      "connect_total_ms": 422,
+      "peak_server_connections": 200,
+      "after_disconnect_connections": 0,
+      "pass": true
+    },
+    "syslog_udp_burst": {
+      "sent": 12000,
+      "send_duration_sec": 0.19,
+      "accepted": 11797,
+      "batches_flushed": 6,
+      "delivered_rows": 3000,
+      "sustained_msg_per_sec": 63083,
+      "target_msg_per_sec": 2000,
+      "pass": true
+    },
+    "netflow_udp_burst": {
+      "packets_sent": 800,
+      "flows_sent": 24000,
+      "send_duration_sec": 0.18,
+      "flows_accepted": 21240,
+      "batches_flushed": 6,
+      "delivered_rows": 3000,
+      "sustained_flows_per_sec": 120807,
+      "target_flows_per_sec": 5000,
+      "pass": true
+    }
+  },
+  "live_prometheus_snapshot": {
+    "api_rss_mb": 129.3,
+    "api_rss_bytes": 135577600,
+    "worker_rss_bytes": 127668224,
+    "api_eventloop_lag_sec": 0.002176347,
+    "mysql_threads_connected": 29,
+    "redis_memory_used_bytes": 2837616,
+    "node_tcp_time_wait": 0
+  },
+  "heap_samples_mb": [
+    {
+      "label": "start",
+      "ts": "2026-12-15T15:46:15.703Z",
+      "heapUsedMb": 56.77,
+      "rssMb": 146.65
+    },
+    {
+      "label": "after_http_overview",
+      "ts": "2026-12-15T15:46:28.147Z",
+      "heapUsedMb": 62.04,
+      "rssMb": 273.28
+    },
+    {
+      "label": "after_http_devices",
+      "ts": "2026-12-15T15:46:38.539Z",
+      "heapUsedMb": 107.72,
+      "rssMb": 275.49
+    },
+    {
+      "label": "ws_200_connected",
+      "ts": "2026-12-15T15:46:38.961Z",
+      "heapUsedMb": 71.98,
+      "rssMb": 275.9
+    },
+    {
+      "label": "ws_200_after_soak",
+      "ts": "2026-12-15T15:46:44.050Z",
+      "heapUsedMb": 80.56,
+      "rssMb": 276.25
+    },
+    {
+      "label": "ws_after_disconnect",
+      "ts": "2026-12-15T15:46:44.674Z",
+      "heapUsedMb": 87.97,
+      "rssMb": 276.43
+    },
+    {
+      "label": "after_syslog_burst",
+      "ts": "2026-12-15T15:46:45.268Z",
+      "heapUsedMb": 104.06,
+      "rssMb": 280.16
+    },
+    {
+      "label": "after_flow_burst",
+      "ts": "2026-12-15T15:46:45.904Z",
+      "heapUsedMb": 69.13,
+      "rssMb": 278.24
+    }
+  ],
+  "overall_pass": true
+}

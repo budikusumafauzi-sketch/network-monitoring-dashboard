@@ -64,6 +64,7 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "2.1.9",
+    "autocannon": "^9.0.0",
     "eslint": "^8.57.1",
     "nodemon": "^3.0.3",
     "pino-pretty": "^10.3.1",

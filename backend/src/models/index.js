@@ -229,7 +229,7 @@ function serializeUser(row) {
 
 function serializeDeviceState(row) {
   const s = plain(row);
-  if (!s) return null;
+  if (!s || s.device_id === null || s.device_id === undefined) return null;
   return {
     device_id: s.device_id,
     status: s.status,
@@ -310,8 +310,8 @@ function serializeDevice(row) {
     updated_at: d.updated_at ? new Date(d.updated_at).toISOString() : null,
   };
   if (d.state !== undefined) out.state = serializeDeviceState(d.state);
-  if (d.subnet !== undefined) out.subnet = d.subnet ? { id: d.subnet.id, cidr: d.subnet.cidr, label: d.subnet.label } : null;
-  if (d.group !== undefined) out.group = d.group ? { id: d.group.id, name: d.group.name, kind: d.group.kind, label: d.group.label } : null;
+  if (d.subnet !== undefined) out.subnet = d.subnet && d.subnet.id !== null && d.subnet.id !== undefined ? { id: d.subnet.id, cidr: d.subnet.cidr, label: d.subnet.label } : null;
+  if (d.group !== undefined) out.group = d.group && d.group.id !== null && d.group.id !== undefined ? { id: d.group.id, name: d.group.name, kind: d.group.kind, label: d.group.label } : null;
   if (d.credentialProfile !== undefined) out.credential_profile = serializeCredentialProfile(d.credentialProfile);
   if (Array.isArray(d.interfaces)) out.interfaces = d.interfaces.map(serializeInterface);
   return out;

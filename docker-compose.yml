@@ -23,7 +23,7 @@ x-backend-env: &backend-env
   DB_NAME_DEMO: ${DB_NAME_DEMO:-noc_demo}
   DB_USER: ${DB_USER:-noc_app}
   DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-  DB_POOL_MAX: ${DB_POOL_MAX:-15}
+  DB_POOL_MAX: ${DB_POOL_MAX:-25}
   DB_POOL_MIN: ${DB_POOL_MIN:-2}
   DB_SSL: ${DB_SSL:-false}
   REDIS_URL: redis://redis:6379

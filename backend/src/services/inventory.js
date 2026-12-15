@@ -425,19 +425,21 @@ async function listDevices({ models, env }, filters = {}) {
     },
   ];
 
-  // Query 1 + 2: count + page rows (single JOIN query, no N+1)
-  const { rows, count } = await models.Device.findAndCountAll({
-    where,
-    include,
-    order: buildDeviceOrder(models, filters.sort, filters.order),
-    limit,
-    offset,
-    subQuery: false,
-    distinct: true,
-  });
-
-  // Query 3: single grouped query for chip counters
-  const chips = await fetchDeviceChipCounts(models);
+  // Queries 1-3 in parallel: count + page rows (single JOIN query, no N+1) + grouped chip counters
+  const [{ rows, count }, chips] = await Promise.all([
+    models.Device.findAndCountAll({
+      where,
+      include,
+      order: buildDeviceOrder(models, filters.sort, filters.order),
+      limit,
+      offset,
+      subQuery: false,
+      distinct: true,
+      raw: true,
+      nest: true,
+    }),
+    fetchDeviceChipCounts(models),
+  ]);
 
   return {
     meta: {
