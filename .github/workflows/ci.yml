@@ -88,6 +88,9 @@ jobs:
       COOKIE_SECURE: 'false'
       LOG_LEVEL: silent
       NOC_SKIP_DOTENV: '1'
+      SNMP_SIM_HOST: 127.0.0.1
+      SNMP_SIM_PORT: '11161'
+      SNMP_SIM_REQUIRED: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -143,9 +146,27 @@ jobs:
         working-directory: backend
         run: npm run test:unit
 
-      - name: Integration tests (includes R-DB-01 schema validation)
+      - name: Start SNMPv3 + LLDP simulator container (R-TEST-04)
+        run: |
+          docker build -t noc-snmpd-sim:ci -f infra/sim/Dockerfile infra/sim
+          docker run -d --rm --name noc-snmpd-sim \
+            --cap-drop ALL --security-opt no-new-privileges:true --read-only --tmpfs /tmp \
+            -p 127.0.0.1:11161:1161/udp noc-snmpd-sim:ci
+          for i in $(seq 1 15); do
+            if [ "$(docker inspect -f '{{.State.Health.Status}}' noc-snmpd-sim 2>/dev/null)" = "healthy" ]; then
+              break
+            fi
+            sleep 1
+          done
+          docker inspect -f 'snmpd-sim health={{.State.Health.Status}}' noc-snmpd-sim
+
+      - name: Integration tests (includes R-DB-01 schema & R-TEST-04 protocol simulator suite)
         working-directory: backend
         run: npm run test:integration
+
+      - name: Stop SNMPv3 simulator container
+        if: always()
+        run: docker rm -f noc-snmpd-sim >/dev/null 2>&1 || true
 
       - name: Production license check (forbid GPL/AGPL/SSPL per R-GOV-07)
         working-directory: backend
@@ -269,6 +290,7 @@ jobs:
           LOG_ANON_SALT: ci-only-log-anonymization-salt-12345
         run: |
           docker compose --profile demo config --quiet
+          docker compose --profile test config --quiet
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile live config --quiet
 
       - name: Build backend image

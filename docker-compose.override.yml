@@ -18,3 +18,7 @@ services:
       APP_ENV: development
       LOG_LEVEL: ${LOG_LEVEL:-info}
       COOKIE_SECURE: 'true'
+
+  snmpd-sim:
+    ports:
+      - '127.0.0.1:${SNMP_SIM_PORT:-11161}:1161/udp'

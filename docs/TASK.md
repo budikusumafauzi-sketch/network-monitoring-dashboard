@@ -275,7 +275,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: WORKFLOW §8, DESIGN §11, P-25. (`BLOCKED-EXTERNAL` if images missing.)
   AC: all six pages pass pixel/structural checks; tokens re-sampled; evidence stored.
 
-- [ ] **T-119 Protocol integration suite and real-device run** · M · deps T-104…T-109
+- [x] **T-119 Protocol integration suite and real-device run** · M · deps T-104…T-109 — *Evidence (2026-12-15): added `infra/sim/{Dockerfile,entrypoint.sh}` (non-root UID 10001 Alpine `net-snmp 5.9.5.2` strict SNMPv3 `authPriv` SHA-256+AES + synthetic `LLDP-MIB` overrides, zero v1/v2c), wired `snmpd-sim` under `profiles: ['test']` in `docker-compose.yml` + `docker-compose.override.yml` (`127.0.0.1:11161:1161/udp`) and `.github/workflows/ci.yml` (`SNMP_SIM_REQUIRED=1`), and added `backend/tests/integration/protocols.sim.test.js` proving all 5 telemetry protocols end-to-end into `noc_live` MySQL and REST API (`/overview`, `/devices/:id`, `/topology`, `/logs`, `/alerts`, `/monitoring/flows`). Verified: `docker compose --profile {demo,test,live} config --quiet` valid; `SNMPD_SIM_HEALTH=healthy`; `eslint` 0 warnings; `SNMP_SIM_REQUIRED=1 npx vitest run tests/integration/protocols.sim.test.js` 1/1 (`4.30s`). Real-device LAN run (`SKILL P-26`): `BLOCKED-EXTERNAL` (`BLK-05` in `TODO.md §5`: Windows Docker Desktop host lacks Linux `network_mode: host` LAN bridge & owner-authorized physical router/switch SNMPv3 credentials; 6 exact copy-paste owner verification commands documented).*
   Refs: R-TEST-04, P-26, compose profile `test`.
   AC: simulator suite green in CI; real-device steps executed or recorded as `BLOCKED-EXTERNAL` with exact owner commands.
 

@@ -300,6 +300,36 @@ services:
           memory: 256M
     logging: *default-logging
 
+  snmpd-sim:
+    image: noc-snmpd-sim:local
+    build:
+      context: ./infra/sim
+      dockerfile: Dockerfile
+    profiles: ['test']
+    restart: 'no'
+    stop_grace_period: 10s
+    environment:
+      SNMP_SIM_USER: ${SNMP_SIM_USER:-noc_sim_v3}
+      SNMP_SIM_AUTH: ${SNMP_SIM_AUTH:-NocSimV3AuthKey2026!}
+      SNMP_SIM_PRIV: ${SNMP_SIM_PRIV:-NocSimV3PrivKey2026!}
+      SNMP_SIM_SYSNAME: ${SNMP_SIM_SYSNAME:-sim-core-rtr-01}
+      SNMP_SIM_PEER_SYSNAME: ${SNMP_SIM_PEER_SYSNAME:-sim-peer-sw-01}
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - backend
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 128M
+    logging: *default-logging
+
 volumes:
   mysql_data:
   redis_data:
