@@ -75,7 +75,6 @@ function defineEventModels(sequelize) {
       service_scope: { type: DataTypes.STRING(120), allowNull: true },
       sla_due_at: { type: DataTypes.DATE(3), allowNull: true },
       escalated_at: { type: DataTypes.DATE(3), allowNull: true },
-      resolved: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       created_at: { type: DataTypes.DATE(3), allowNull: false },
       updated_at: { type: DataTypes.DATE(3), allowNull: false },
     },

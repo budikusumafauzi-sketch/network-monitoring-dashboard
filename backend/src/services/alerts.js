@@ -162,7 +162,6 @@ async function openAlert({ models, redis, env }, data) {
           topology_parent: data.topology_parent ?? null,
           service_scope: data.service_scope ?? null,
           sla_due_at: slaDueAt,
-          resolved: false,
         },
         { transaction: t }
       );
@@ -262,7 +261,6 @@ async function resolveByDedupKey({ models, redis, env }, dedupKey, reason = 'Tar
         {
           status: 'resolved',
           active_key: null,
-          resolved: true,
           resolved_at: now,
           updated_at: now,
         },
@@ -734,7 +732,6 @@ async function mutateAlertState({ models, redis, env }, id, kind, actor, extra =
         {
           status: 'resolved',
           active_key: null,
-          resolved: true,
           resolved_by: actor.user_id,
           resolved_at: now,
           updated_at: now,

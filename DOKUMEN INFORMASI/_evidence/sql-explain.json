@@ -1,0 +1,234 @@
+{
+  "generated_at": "2026-12-15T15:38:35.567Z",
+  "migration": "0014-indexes-cleanup.js",
+  "before_baseline": {
+    "overview_rollups": {
+      "type": "ref",
+      "key": "uq_metric_rollups_key",
+      "extra": "Using index condition; Using filesort"
+    },
+    "flows_recent": {
+      "type": "ALL",
+      "key": null,
+      "extra": "Using where; Using filesort"
+    },
+    "alerts_resolved_mttr": {
+      "type": "ref",
+      "key": "idx_alerts_status_sev_trig",
+      "extra": "Using index condition; Using where"
+    },
+    "devices_list": {
+      "type": "ref",
+      "key": "idx_devices_device_type",
+      "extra": "Using index condition; Using filesort"
+    },
+    "logs_trace_lookup": {
+      "type": "ALL",
+      "key": null,
+      "extra": "Using where"
+    }
+  },
+  "after_plans": {
+    "overview_rollups": [
+      {
+        "table": "MetricRollups",
+        "type": "ref",
+        "possible_keys": "uq_metric_rollups_key,idx_metric_rollups_retention,idx_metric_rollups_scope_res_bucket",
+        "key": "idx_metric_rollups_scope_res_bucket",
+        "rows": 1,
+        "extra": "Using where; Backward index scan"
+      }
+    ],
+    "overview_bw_raw": [
+      {
+        "table": "InterfaceMetrics",
+        "type": "ALL",
+        "possible_keys": "uniq_if_metrics_ts,idx_if_metrics_collected_at",
+        "key": null,
+        "rows": 78,
+        "extra": "Using where; Using filesort"
+      }
+    ],
+    "overview_bw_rollup": [
+      {
+        "table": "MetricRollups",
+        "type": "range",
+        "possible_keys": "uq_metric_rollups_key,idx_metric_rollups_lookup,idx_metric_rollups_retention,idx_metric_rollups_scope_res_bucket",
+        "key": "uq_metric_rollups_key",
+        "rows": 1,
+        "extra": "Using index condition"
+      }
+    ],
+    "devices_list": [
+      {
+        "table": "d",
+        "type": "ref",
+        "possible_keys": "idx_devices_device_type,idx_devices_monitored_type_name",
+        "key": "idx_devices_monitored_type_name",
+        "rows": 24,
+        "extra": "Using where; Using index"
+      },
+      {
+        "table": "ds",
+        "type": "eq_ref",
+        "possible_keys": "PRIMARY",
+        "key": "PRIMARY",
+        "rows": 1,
+        "extra": null
+      }
+    ],
+    "topology_links": [
+      {
+        "table": "NetworkLinks",
+        "type": "ALL",
+        "possible_keys": "idx_network_links_status",
+        "key": null,
+        "rows": 74,
+        "extra": "Using where"
+      }
+    ],
+    "logs_cursor": [
+      {
+        "table": "EventLogs",
+        "type": "range",
+        "possible_keys": "idx_event_logs_cursor,idx_event_logs_sev_time",
+        "key": "idx_event_logs_cursor",
+        "rows": 1,
+        "extra": "Using index condition; Backward index scan"
+      }
+    ],
+    "logs_severity_counts": [
+      {
+        "table": "EventLogs",
+        "type": "index",
+        "possible_keys": "idx_event_logs_cursor,idx_event_logs_sev_time",
+        "key": "idx_event_logs_sev_time",
+        "rows": 630,
+        "extra": "Using where; Using index"
+      }
+    ],
+    "logs_source_filter": [
+      {
+        "table": "EventLogs",
+        "type": "range",
+        "possible_keys": "idx_event_logs_cursor,idx_event_logs_src_time",
+        "key": "idx_event_logs_src_time",
+        "rows": 253,
+        "extra": "Using where; Backward index scan; Using index"
+      }
+    ],
+    "logs_trace_lookup": [
+      {
+        "table": "EventLogs",
+        "type": "ref",
+        "possible_keys": "idx_event_logs_trace_id",
+        "key": "idx_event_logs_trace_id",
+        "rows": 1,
+        "extra": "Using index condition"
+      }
+    ],
+    "alerts_open": [
+      {
+        "table": "Alerts",
+        "type": "ref",
+        "possible_keys": "idx_alerts_status_sev_trig,idx_alerts_status_resolved_at",
+        "key": "idx_alerts_status_sev_trig",
+        "rows": 5,
+        "extra": "Using where; Using index; Using filesort"
+      }
+    ],
+    "alerts_resolved_mttr": [
+      {
+        "table": "Alerts",
+        "type": "range",
+        "possible_keys": "idx_alerts_status_sev_trig,idx_alerts_status_resolved_at",
+        "key": "idx_alerts_status_resolved_at",
+        "rows": 10,
+        "extra": "Using index condition; Backward index scan"
+      }
+    ],
+    "flows_recent": [
+      {
+        "table": "TrafficFlows",
+        "type": "ALL",
+        "possible_keys": "idx_traffic_flows_received_at",
+        "key": null,
+        "rows": 24,
+        "extra": "Using where; Using filesort"
+      }
+    ],
+    "checks_recent": [
+      {
+        "table": "MonitoringChecks",
+        "type": "range",
+        "possible_keys": "idx_checks_collected_at",
+        "key": "idx_checks_collected_at",
+        "rows": 116,
+        "extra": "Using index condition; Using where"
+      }
+    ]
+  },
+  "query_counts_uncached": {
+    "/api/v1/overview?range=1h": {
+      "status": 200,
+      "queries": 27,
+      "maxQueries": 28
+    },
+    "/api/v1/devices?limit=50": {
+      "status": 200,
+      "queries": 3,
+      "maxQueries": 5
+    },
+    "/api/v1/devices/summary": {
+      "status": 200,
+      "queries": 16,
+      "maxQueries": 18
+    },
+    "/api/v1/topology": {
+      "status": 200,
+      "queries": 7,
+      "maxQueries": 10
+    },
+    "/api/v1/logs?limit=50": {
+      "status": 200,
+      "queries": 3,
+      "maxQueries": 5
+    },
+    "/api/v1/alerts?limit=50": {
+      "status": 200,
+      "queries": 2,
+      "maxQueries": 5
+    },
+    "/api/v1/alerts/summary": {
+      "status": 200,
+      "queries": 5,
+      "maxQueries": 8
+    },
+    "/api/v1/settings": {
+      "status": 200,
+      "queries": 3,
+      "maxQueries": 6
+    },
+    "/api/v1/overview?range=1h (cached)": {
+      "status": 200,
+      "queries": 0,
+      "maxQueries": 1
+    }
+  },
+  "n_plus_one_invariance": {
+    "/api/v1/devices": {
+      "limit5": 3,
+      "limit50": 3
+    },
+    "/api/v1/logs": {
+      "limit5": 3,
+      "limit50": 3
+    },
+    "/api/v1/alerts": {
+      "limit5": 2,
+      "limit50": 2
+    }
+  },
+  "fragmentation_over_30pct_gt_1mb": 0,
+  "tables_checked": 24
+}

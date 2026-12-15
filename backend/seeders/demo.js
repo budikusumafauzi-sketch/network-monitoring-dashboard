@@ -648,7 +648,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         dedup_key: 'demo:dev:28:down', active_key: 'demo:dev:28:down',
         probes: { icmp: '100% loss (5/5 failed)', tcp: 'Connection Refused', upstream_port: 'Link Status: DOWN' },
         topology_parent: 'Edge-Switch-02 : Port Gi0/8', service_scope: 'SAN Storage Fabric',
-        sla_due_at: new Date(anchorMs - 258000 + 15 * 60000), resolved: false, created_at: new Date(anchorMs - 258000), updated_at: anchorDate,
+        sla_due_at: new Date(anchorMs - 258000 + 15 * 60000), created_at: new Date(anchorMs - 258000), updated_at: anchorDate,
       },
       {
         id: 4018, rule_id: downRuleId, device_id: 32, severity: 'critical', priority: 'P1',
@@ -657,7 +657,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         dedup_key: 'demo:dev:32:down', active_key: 'demo:dev:32:down',
         probes: { icmp: '100% loss (5/5 failed)', tcp: 'Timeout', upstream_port: 'Link Status: DOWN' },
         topology_parent: 'Edge-Switch-01 : Port Gi0/4', service_scope: 'Campus Wireless Floor 2',
-        sla_due_at: new Date(anchorMs - 662000 + 15 * 60000), resolved: false, created_at: new Date(anchorMs - 662000), updated_at: anchorDate,
+        sla_due_at: new Date(anchorMs - 662000 + 15 * 60000), created_at: new Date(anchorMs - 662000), updated_at: anchorDate,
       },
       {
         id: 4015, rule_id: latRuleId, device_id: 41, severity: 'warning', priority: 'P2',
@@ -666,7 +666,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         dedup_key: 'demo:dev:41:lat', active_key: 'demo:dev:41:lat',
         probes: { icmp: '1.2ms (0% loss)', tcp: '5432 Open (128ms)', upstream_port: 'Link Status: UP' },
         topology_parent: 'Edge-Switch-02 : Port Te0/1', service_scope: 'Primary Database Cluster',
-        sla_due_at: new Date(anchorMs - 1490000 + 60 * 60000), resolved: false, created_at: new Date(anchorMs - 1490000), updated_at: anchorDate,
+        sla_due_at: new Date(anchorMs - 1490000 + 60 * 60000), created_at: new Date(anchorMs - 1490000), updated_at: anchorDate,
       },
       {
         id: 4012, rule_id: errRuleId, device_id: 15, severity: 'warning', priority: 'P2',
@@ -675,7 +675,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         dedup_key: 'demo:dev:15:rxerr', active_key: 'demo:dev:15:rxerr',
         probes: { icmp: '4.0ms (0% loss)', tcp: '22 Open', upstream_port: 'Link Status: UP' },
         topology_parent: 'Core-Router-02 : Port Hu0/0/2', service_scope: 'Distribution Switching',
-        sla_due_at: new Date(anchorMs - 2290000 + 60 * 60000), resolved: false, created_at: new Date(anchorMs - 2290000), updated_at: anchorDate,
+        sla_due_at: new Date(anchorMs - 2290000 + 60 * 60000), created_at: new Date(anchorMs - 2290000), updated_at: anchorDate,
       },
       {
         id: 4009, rule_id: errRuleId, device_id: 2, severity: 'warning', priority: 'P2',
@@ -684,7 +684,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         dedup_key: 'demo:dev:2:ospf', active_key: 'demo:dev:2:ospf',
         probes: { icmp: '2.0ms (0% loss)', tcp: '179 Open', upstream_port: 'Link Status: UP' },
         topology_parent: 'Firewall-Main-HA : Port1', service_scope: 'Core Routing Backbone',
-        sla_due_at: new Date(anchorMs - 3134000 + 60 * 60000), resolved: false, created_at: new Date(anchorMs - 3134000), updated_at: anchorDate,
+        sla_due_at: new Date(anchorMs - 3134000 + 60 * 60000), created_at: new Date(anchorMs - 3134000), updated_at: anchorDate,
       },
       {
         id: 3998, rule_id: null, device_id: 50, severity: 'info', priority: 'P3',
@@ -693,7 +693,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         triggered_at: new Date(anchorMs - 4320000), last_seen_at: anchorDate,
         dedup_key: 'demo:dev:50:cfg', active_key: 'demo:dev:50:cfg',
         probes: null, topology_parent: 'Core-Router-01 : Port Hu0/0/0', service_scope: 'Perimeter Security',
-        sla_due_at: null, resolved: false, created_at: new Date(anchorMs - 4320000), updated_at: anchorDate,
+        sla_due_at: null, created_at: new Date(anchorMs - 4320000), updated_at: anchorDate,
       },
       {
         id: 3992, rule_id: null, device_id: 42, severity: 'info', priority: 'P3',
@@ -702,7 +702,7 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         triggered_at: new Date(anchorMs - 6300000), last_seen_at: anchorDate,
         dedup_key: 'demo:dev:42:scale', active_key: 'demo:dev:42:scale',
         probes: null, topology_parent: 'Edge-Switch-02 : Port Te0/2', service_scope: 'Web Application Tier',
-        sla_due_at: null, resolved: false, created_at: new Date(anchorMs - 6300000), updated_at: anchorDate,
+        sla_due_at: null, created_at: new Date(anchorMs - 6300000), updated_at: anchorDate,
       },
     ];
 
@@ -752,7 +752,6 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         topology_parent: 'Core-Router-01 : Port Hu0/0/1',
         service_scope: 'Core Switching Fabric',
         sla_due_at: null,
-        resolved: false,
         created_at: trig,
         updated_at: anchorDate,
       });
@@ -789,7 +788,6 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         topology_parent: null,
         service_scope: 'WAN Backbone',
         sla_due_at: null,
-        resolved: true,
         created_at: new Date(trigMs),
         updated_at: new Date(resMs),
       });
@@ -820,7 +818,6 @@ async function seedDemo({ env, sequelize, models, log, nowMs }) {
         topology_parent: null,
         service_scope: 'Core Network',
         sla_due_at: null,
-        resolved: true,
         created_at: new Date(trigMs),
         updated_at: new Date(resMs),
       });
