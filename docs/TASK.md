@@ -284,6 +284,14 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Do: remove obsolete pages/routes (`RegisterPage`, old Dashboard/DeviceManagement) after confirming their functions exist in the new pages; remove unused dependencies (**not** `express-validator` or `pino-pretty`, which are retained core technology); verify file budget.
   AC: no dead code; budget met; build/tests green.
 
+- [x] **T-fix-6 Lift `services/alerts.js` alert-engine coverage >= 90% for Gate G1 (`R-TEST-01`)** · S · deps T-103 — *Evidence (2026-12-15): Gate G1 full coverage check showed `services/alerts.js` at `83.50%` (below `R-TEST-01` 90% domain-logic target). Extended `backend/tests/integration/alerts.test.js` (0 new files) to exercise `POST /api/v1/alert-rules` `409` duplicate, `PUT/DELETE /api/v1/alert-rules/:id`, `GET /api/v1/alerts/assignees`, `POST /api/v1/alerts/ack-warnings` as operator, and `handleDeviceStatusTransition` (`wentDown`/`recovered`/`noop`). Verified: BE `eslint=0`, `alerts.test.js` 3/3 (`3.04s`), `services/alerts.js` lifted to `96.76%` Stmts / `100%` Funcs / `96.76%` Lines (`controllers/alerts.js` `70.12%`).*
+  Refs: R-TEST-01, WORKFLOW §6 G1, T-103.
+  Do: add missing alert-engine integration assertions so every `R-TEST-01` domain module (formulas, alert engine, parsers) exceeds 90% coverage.
+
+- [x] **T-fix-7 Fast-fail readiness probes and graceful Redis/MySQL outage bypass (`R-REL-13`, `R-REL-14`, `R-TEST-10`)** · S · deps T-009, T-014, T-015 — *Evidence (2026-12-15): live Gate G1 resilience drill (`docker stop redis-1`) revealed `/health/ready` hit Nginx `504` because BullMQ `pingQueues()` called `connection.ping()` on a `maxRetriesPerRequest: null` client without a timeout or disconnected check, and ioredis offline queueing stalled rate-limiter/auth/cache calls. Added `isRedisDisconnected` + 2 s bounded timeouts in `src/config/{redis,database}.js`, `src/queue/queues.js`, `src/middleware/{security,auth}.js`, and `src/services/auth.js`, plus a reconnecting/hanging-Redis regression test in `tests/integration/health.test.js`. Verified: BE `eslint=0`, 6 suites 24/24 passed; rebuilt `noc-backend:local`; live Compose drill: stop `redis-1` -> `/health/ready` `503 DEGRADED` in `2.05s` & authenticated `GET /api/v1/devices` `200` from MySQL -> start `redis-1` -> auto-recover `200 NOMINAL`; stop `mysql-1` -> `/health/ready` `503 DOWN` in `2.00s` -> start `mysql-1` -> auto-recover `200 NOMINAL`; `api-1` restarts `0 -> 0`, 0 duplicate devices/alerts/links.*
+  Refs: R-REL-13, R-REL-14, R-TEST-10, WORKFLOW §6 G1.
+  Do: bound readiness pings to 2 s and short-circuit disconnected ioredis clients so outages degrade cleanly without 504 timeouts; add regression test and re-run live resilience drill.
+
 **GATE G1** (WORKFLOW §6) — then the checkpoint report and **STOP for owner review** (§6a).
 
 ---

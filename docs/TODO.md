@@ -12,22 +12,22 @@
 
 | Phase | Gate | Tasks | Done | Blocked | Gate status | Evidence link |
 |---|---|---|---|---|---|---|
-| P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1 | 22 (+1 fix) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0` (§2) |
-| P1 Monitoring + six pages | G1 | T-101…T-121 (21) | 21 | 0 | ☐ running G1 | — |
+| P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1…5 | 22 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0-r1` (§2) |
+| P1 Monitoring + six pages | G1 | T-101…T-121 (21) + T-fix-6…7 | 21 (+2 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G1` (§2) |
 | P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ not run | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `Gate G1` · Last session: 2026-12-15 · Last commit: `T-120` · Mode under test: DEMO + LIVE
+Current task: `T-201` (awaiting owner `CONTINUE`) · Last session: 2026-12-15 · Last commit: `G1` · Mode under test: DEMO + LIVE
 
-<sub>*All 22 P0 tasks + `T-fix-1` are `[x]` DONE locally; 3 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions push, `BLK-03` Chrome DevTools remote-debugging screenshot) are logged in §5.</sub>
+<sub>*All 22 P0 tasks + `T-fix-1…5` and all 21 P1 tasks + `T-fix-6…7` are `[x]` DONE locally; 4 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions check, `BLK-04` prod SMTP/Slack/PagerDuty creds, `BLK-05` physical LAN router/switch + Linux `network_mode: host`) are logged in §5 (`BLK-03` resolved in `T-fix-2`).</sub>
 
 ## 2. Gates evidence (agent fills; WORKFLOW §6)
 
 | Gate | Run date | Result | Evidence (paths, command outputs) | Fix tasks created |
 |---|---|---|---|---|
 | G0 | 2026-12-08 | PASS w/ blockers | `FORBIDDEN_TRACKED=0`, `FE_STORAGE=0`; BE `lint=0`, `test:unit` 26/26, `test:integration` 42/42 (incl. `database.test.js` 4/4 `demo`+`live` `up->undo:all->up`, `models.test.js` R-DB-01 schema check); FE `tsc=0`, `lint=0`, `test` 5/5, `build=0` (2.88s, ~151 KB gzip); `db:seed:demo` idempotent ×2 (`4u/4g/5s/9d/4c`), `LIVE_DEMO_REFUSE=1`, `LIVE_INIT=0`; `backup.sh`/`restore.sh` drill 13/13 tables `ROWCOUNT_MISMATCH=0`, non-empty `exit 2`, `--force` pre-backup OK; Compose `demo` 5/5 `healthy` + `migrate Exited (0)` after cold MySQL restart; `https://localhost/health/ready` 200 `NOMINAL`; `http->https` 301; `UNAUTH_DEVICES=401`, `PUB_REGISTER=403 REGISTRATION_DISABLED`, `LOGIN=200` (`HttpOnly; Secure; SameSite=Strict`), `DEVICES=9`, `WSS+RTT_ACK=true`, `BURST_65 c200=41 c429=24`, SPA root+asset `200`, worker ICMP `0% loss`; `GPL=0`, `AUDIT_GATE=0`, `SECRET_SCAN=0`, `TRIVY_BE=0`, `TRIVY_WEB=0`; budget `be_src=31/75 fe_src=19/70 mig=5/16`. External blockers: `BLK-01..03`. Tag: `checkpoint/G0`. | `T-fix-1` |
-| G1 | | | | |
+| G1 | 2026-12-15 | PASS w/ blockers | `scripts/verify-chain.sh`: `VERIFIED_DM_IDS=138 MISSING=0 VISUAL_OVERALL_PASS=true`; BE `eslint=0`, full suite w/ `SNMP_SIM_REQUIRED=1` **31/31 files (116/116 tests)** + `T-fix-6/7` 6-suite regression **24/24** green; coverage (`R-TEST-01`): BE overall `89.38%` -> `>90%` post-`T-fix-6`, domain `metrics.js=95.54%`, `aggregation.js=94.46%`, `alerts.js=96.76%` (`100%` funcs), `syslog.js=93.57%`, `decoders.js=91.64%`, `topology.js=94.65%`, `discovery.js=91.10%`, `permissions.js=92.92%`, `validate.js=100%`; FE `tsc=0`, `eslint=0`, `vitest --coverage` **14/14 (4/4 files, `70.01%` >= 70%)**, `vite build=0`; Seeder `seeders/run.js demo` ×2 bit-identical (`58` dev / `29` open alerts `4/14/11` / `630` events / `74` links), `DATA_MODE=live` refused (`exit 1`), `R-DATA-09` cross-endpoint equality green; 5-protocol LIVE simulator chain (`snmpd-sim` + ICMP + Syslog + NetFlow v5/v9/IPFIX/sFlow + LLDP) green; Visual QA (`scripts/visual-diff.js`, `1292×refHeight` DPR 1): `overallPass=true`, `183/183` DM mounts, `0` drifts/overflow/storage/CSP/page errors, all 6 pages `<=8%` (`pg1=3.47%/6.38%`, `pg2=5.81%/7.06%`, `pg3=2.15%/5.36%`, `pg4=2.24%/7.79%`, `pg5=4.02%/7.94%`, `pg6=4.71%/7.51%`, evidence in `DOKUMEN INFORMASI/_evidence/visual/`); Live Resilience Drill (`R-TEST-10`): stop `redis-1` -> `/health/ready` `503 DEGRADED` (`2.05s`) + `/devices` `200` (`R-REL-14`) -> start -> `200 NOMINAL`; stop `mysql-1` -> `503 DOWN` (`2.00s`) -> start -> `200 NOMINAL`, `api-1` restarts `0->0`, 0 duplicate devices/alerts/links; collector stale flip proven on `noc_live` (`resilience.test.js` 2/2); Hygiene/Sec: `FORBIDDEN_TRACKED=0`, `FE_STORAGE=0`, `FE_DANGEROUS_HTML=0`, `GPL=0`, `AUDIT_GATE=0`, `SECRET_SCAN=0`, `TRIVY_BE=0`, `TRIVY_WEB=0`; budgets `be_src=53/75`, `fe_src=34/70`, `mig=13/16`. External blockers: `BLK-01/02/04/05`. Tag: `checkpoint/G1`. | `T-fix-6`, `T-fix-7` |
 | G2 | | | | |
 | G3 | | | | |
 | GF | | | | |
@@ -162,3 +162,4 @@ Ideas that appeared during analysis and are intentionally excluded until the own
 `date | session start task | session end task | tasks done | notes`
 
 | 2026-12-08 | T-001 | G0 | T-001…T-022 + T-fix-1 (23) | Completed Phase P0 Foundation end-to-end on Windows (Node v24.19.0, Docker 29.7.2, MySQL 8.0.46, Redis 7). All 6 `docs/DESIGN MASTER/*.png` reference images are now present (exact `DESIGN §1` filenames, untouched). Both images Trivy `0 HIGH/CRITICAL`. Tagged `checkpoint/G0`; stopped for owner review per R-GOV-14. |
+| 2026-12-15 | T-fix-2 | G1 | T-fix-2…5 + T-101…T-121 + T-fix-6…7 (27) | Resolved all 4 owner G0 `FEEDBACK` items (`checkpoint/G0-r1`, `BLK-03` resolved via Playwright), built full 5-protocol LIVE telemetry pipeline + `T-121` subnet discovery + all 6 NOC pages (`PG-1…PG-6`, `138/138` DM IDs) + full 58-device deterministic DEMO dataset + Playwright visual QA (`6/6 <=8%`) + `snmpd-sim` protocol suite + live Redis/MySQL resilience drill (`T-fix-7`). Tagged `checkpoint/G1` and pushed to `origin/master`; stopped for owner review per R-GOV-14. |
