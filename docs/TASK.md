@@ -279,7 +279,7 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Refs: R-TEST-04, P-26, compose profile `test`.
   AC: simulator suite green in CI; real-device steps executed or recorded as `BLOCKED-EXTERNAL` with exact owner commands.
 
-- [ ] **T-120 Legacy cleanup** · M · deps T-110…T-115
+- [x] **T-120 Legacy cleanup** · M · deps T-110…T-115 — *Evidence (2026-12-15): removed obsolete `frontend/src/pages/placeholders/PagePlaceholder.tsx` (0 imports remaining), confirmed legacy `RegisterPage` / old Dashboard / old DeviceManagement already absent (`App.tsx` mounts strictly `/login` + 6 NOC pages), audited `package.json` dependencies (0 unused frontend deps; backend retains `mysql2` [Sequelize dialect], `node-cron`, `express-validator`, `pino-pretty` per `R-GOV-05`), confirmed 0 `console.log(` and 0 dead files, and verified file budgets `backend/src=53/75`, `frontend/src=34/70`, `backend/migrations=13/16` (`R-CODE-02`). Verified: FE `typecheck=0`, `eslint=0`, `vitest` 14/14, `vite build` clean (`2.58s`); BE `eslint=0`, `test:unit` 38/38 (`3.54s`).*
   Refs: R-CODE-02/05, R-BAN-02.
   Do: remove obsolete pages/routes (`RegisterPage`, old Dashboard/DeviceManagement) after confirming their functions exist in the new pages; remove unused dependencies (**not** `express-validator` or `pino-pretty`, which are retained core technology); verify file budget.
   AC: no dead code; budget met; build/tests green.
