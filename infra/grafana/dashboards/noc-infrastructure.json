@@ -1,0 +1,76 @@
+{
+  "uid": "noc-platform-infrastructure",
+  "title": "NOC Platform — Runtime, MySQL, Redis & Host Infrastructure",
+  "tags": ["noc", "infrastructure", "mysql", "redis"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Node.js Event-Loop Lag (s)",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "nodejs_eventloop_lag_seconds", "legendFormat": "{{job}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Process Resident Memory (bytes)",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "process_resident_memory_bytes", "legendFormat": "{{job}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Sequelize DB Pool Saturation",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "noc_db_pool_in_use", "legendFormat": "in_use {{process}}" },
+        { "refId": "B", "expr": "noc_db_pool_size", "legendFormat": "size {{process}}" },
+        { "refId": "C", "expr": "noc_db_pool_waiting", "legendFormat": "waiting {{process}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "MySQL Active Connections vs Max",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "mysql_global_status_threads_connected", "legendFormat": "connected" },
+        { "refId": "B", "expr": "mysql_global_variables_max_connections", "legendFormat": "max" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Redis Memory & Rate-Limit Degraded Counter",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "refId": "A", "expr": "redis_memory_used_bytes", "legendFormat": "used bytes" },
+        { "refId": "B", "expr": "increase(noc_rate_limit_redis_degraded_total[5m])", "legendFormat": "rl degraded {{limiter}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Host TCP TIME_WAIT & Disk Write Latency",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        { "refId": "A", "expr": "node_sockstat_TCP_tw", "legendFormat": "TCP TIME_WAIT" },
+        { "refId": "B", "expr": "rate(node_disk_write_time_seconds_total[5m]) / clamp_min(rate(node_disk_writes_completed_total[5m]), 0.001)", "legendFormat": "write latency {{device}}" }
+      ]
+    }
+  ]
+}

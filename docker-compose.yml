@@ -192,6 +192,7 @@ services:
     networks:
       - edge
       - backend
+      - observability
     healthcheck:
       test:
         - CMD
@@ -244,6 +245,7 @@ services:
         condition: service_completed_successfully
     networks:
       - backend
+      - observability
     healthcheck:
       test:
         - CMD
@@ -298,6 +300,7 @@ services:
         condition: service_completed_successfully
     networks:
       - backend
+      - observability
     deploy:
       resources:
         limits:
@@ -374,10 +377,185 @@ services:
           memory: 128M
     logging: *default-logging
 
+  # Optional Observability Stack (--profile observability, R-OBS-01..08, ADR-10, ARCH §10/11)
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    profiles: ['observability']
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - '127.0.0.1:${PROMETHEUS_PORT:-9090}:9090'
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    logging: *default-logging
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    profiles: ['observability']
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-in-env}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 384M
+    logging: *default-logging
+
+  loki:
+    image: grafana/loki:3.4.2
+    profiles: ['observability']
+    restart: unless-stopped
+    command: ['-config.file=/etc/loki/loki.yml']
+    volumes:
+      - ./infra/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    logging: *default-logging
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    profiles: ['observability']
+    restart: unless-stopped
+    command: ['-config.file=/etc/tempo/tempo.yml']
+    volumes:
+      - ./infra/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo_data:/var/tempo
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+    logging: *default-logging
+
+  alloy:
+    image: grafana/alloy:v1.7.1
+    profiles: ['observability']
+    restart: unless-stopped
+    command: ['run', '/etc/alloy/config.alloy']
+    volumes:
+      - ./infra/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.25'
+          memory: 256M
+    logging: *default-logging
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.0
+    profiles: ['observability']
+    restart: unless-stopped
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.2'
+          memory: 128M
+    logging: *default-logging
+
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.17.2
+    profiles: ['observability']
+    restart: unless-stopped
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    command:
+      - --mysqld.address=mysql:3306
+      - --mysqld.username=${DB_USER:-noc_app}
+    networks:
+      - backend
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.2'
+          memory: 128M
+    logging: *default-logging
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.67.0-alpine
+    profiles: ['observability']
+    restart: unless-stopped
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    networks:
+      - backend
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.2'
+          memory: 128M
+    logging: *default-logging
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.51.0
+    profiles: ['observability']
+    restart: unless-stopped
+    read_only: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    networks:
+      - observability
+    deploy:
+      resources:
+        limits:
+          cpus: '0.3'
+          memory: 256M
+    logging: *default-logging
+
 volumes:
   mysql_data:
   redis_data:
   archive_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  tempo_data:
 
 networks:
   edge:

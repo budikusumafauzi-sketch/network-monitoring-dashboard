@@ -4,6 +4,7 @@
 const express = require('express');
 const cookieParser = require('cookie-parser');
 const { createHttpLogger, createLogger } = require('./src/utils/logger');
+const { metricsMiddleware } = require('./src/platform/metrics');
 const {
   buildHelmet,
   buildCors,
@@ -47,6 +48,7 @@ function createApp(deps) {
   app.set('trust proxy', env.TRUST_PROXY);
 
   app.use(createHttpLogger(log));
+  app.use(metricsMiddleware);
   app.use(buildHelmet());
   app.use(buildCors(env));
   app.use(requestTimeout(env.REQUEST_TIMEOUT_MS));

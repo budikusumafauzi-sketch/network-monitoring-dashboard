@@ -1,0 +1,100 @@
+{
+  "uid": "noc-platform-overview",
+  "title": "NOC Platform — Application & Telemetry Overview",
+  "tags": ["noc", "application", "telemetry"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API Request Latency p95 (s)",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(rate(noc_http_request_duration_seconds_bucket[5m])) by (le, route))",
+          "legendFormat": "{{route}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "HTTP 5xx Error Ratio",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(noc_http_request_duration_seconds_count{status=~\"5..\"}[5m])) / clamp_min(sum(rate(noc_http_request_duration_seconds_count[5m])), 0.001)",
+          "legendFormat": "5xx ratio"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Collectors Up",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "noc_collector_up", "legendFormat": "{{type}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Active WebSocket Clients",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "noc_ws_connections", "legendFormat": "clients" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "TLS Certificate Expiry (days)",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "noc_tls_cert_expiry_seconds / 86400", "legendFormat": "{{host}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "BullMQ Queue Backlog (waiting & failed)",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "targets": [
+        { "refId": "A", "expr": "noc_queue_jobs{state=~\"waiting|failed\"}", "legendFormat": "{{queue}} ({{state}})" }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Passive Telemetry Ingest Rate (msg/s)",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "targets": [
+        { "refId": "A", "expr": "sum(rate(noc_ingest_messages_total[1m])) by (source, outcome)", "legendFormat": "{{source}}/{{outcome}}" }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Poll Cycle Duration p95 & Failures",
+      "datasource": { "type": "prometheus", "uid": "noc-prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 22 },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum(rate(noc_poll_duration_seconds_bucket[5m])) by (le, type))", "legendFormat": "p95 {{type}}" },
+        { "refId": "B", "expr": "rate(noc_poll_failures_total[5m])", "legendFormat": "failures {{type}}" }
+      ]
+    }
+  ]
+}

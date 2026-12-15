@@ -1,0 +1,119 @@
+groups:
+  - name: noc-platform-reliability
+    rules:
+      - alert: NocEventLoopLagHigh
+        expr: nodejs_eventloop_lag_seconds > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node.js event-loop lag above 200ms on {{ $labels.job }}"
+          description: "Event-loop lag has exceeded 0.2s for 5 minutes (ARCH §11)."
+
+      - alert: NocDbPoolSaturationHigh
+        expr: (noc_db_pool_in_use / clamp_min(noc_db_pool_size, 1)) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sequelize DB pool saturation above 80% on {{ $labels.process }}"
+          description: "DB pool in-use ratio exceeded 80% for 5 minutes (ARCH §11)."
+
+      - alert: NocQueueBacklogHigh
+        expr: noc_queue_jobs{state="waiting"} > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "BullMQ waiting backlog above 1,000 on queue {{ $labels.queue }}"
+          description: "Queue {{ $labels.queue }} waiting jobs exceeded 1,000 for 5 minutes (ARCH §11)."
+
+      - alert: NocQueueFailedGrowth
+        expr: increase(noc_queue_jobs{state="failed"}[10m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "BullMQ failed jobs growing on queue {{ $labels.queue }}"
+          description: "Failed jobs increased by more than 10 over 10 minutes (ARCH §11)."
+
+      - alert: NocCollectorDown
+        expr: noc_collector_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NOC collector {{ $labels.type }} heartbeat down"
+          description: "Collector {{ $labels.type }} has been stale/down for more than 1 minute (ARCH §11)."
+
+      - alert: NocDiskUsageHigh
+        expr: (1 - (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / clamp_min(node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}, 1))) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host filesystem usage above 80% on {{ $labels.mountpoint }}"
+          description: "Disk utilization exceeded 80% (ARCH §11)."
+
+      - alert: NocDiskWriteLatencyHigh
+        expr: (rate(node_disk_write_time_seconds_total[5m]) / clamp_min(rate(node_disk_writes_completed_total[5m]), 0.001)) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Host disk write latency p95 above 50ms on {{ $labels.device }}"
+          description: "Disk write latency exceeded 50ms for 10 minutes (ARCH §11)."
+
+      - alert: NocContainerOomKill
+        expr: increase(container_oom_events_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container OOM kill detected on {{ $labels.name }}"
+          description: "cAdvisor observed a container OOM kill event (ARCH §11)."
+
+      - alert: NocApi5xxRatioHigh
+        expr: (sum(rate(noc_http_request_duration_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(noc_http_request_duration_seconds_count[5m])), 0.001)) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NOC API 5xx error ratio above 2%"
+          description: "HTTP 5xx ratio exceeded 2% for 5 minutes (ARCH §11)."
+
+      - alert: NocMysqlConnectionsHigh
+        expr: (mysql_global_status_threads_connected / clamp_min(mysql_global_variables_max_connections, 1)) > 0.7
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "MySQL active connections above 70% of max_connections"
+          description: "MySQL Threads_connected exceeded 70% of max_connections for 5 minutes (ARCH §11)."
+
+      - alert: NocTlsCertExpirySoon
+        expr: noc_tls_cert_expiry_seconds < 1209600
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "TLS certificate for {{ $labels.host }} expires in under 14 days"
+          description: "Renew server certificate before expiry (R-SEC-14, T-210)."
+
+      - alert: NocHttpTrafficAnomalySpike
+        expr: sum(rate(noc_http_request_duration_seconds_count[5m])) > 3 * clamp_min(sum(rate(noc_http_request_duration_seconds_count[1h] offset 5m)), 0.1)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP request rate exceeds 3x the 1-hour baseline"
+          description: "Traffic anomaly / request spike detected for 5 minutes (R-SEC-16, ARCH §11)."
+
+      - alert: NocRateLimitRedisDegraded
+        expr: increase(noc_rate_limit_redis_degraded_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API read rate limiting degraded to Nginx edge limits due to Redis outage"
+          description: "Redis store unavailable for rate-limiter; mutations fail closed 503 while safe reads rely on Nginx limits (T-fix-8, R-REL-14)."

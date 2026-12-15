@@ -13,6 +13,7 @@ const { getModels } = require('./src/models');
 const { createQueueRegistry } = require('./src/queue/queues');
 const { createRealtime } = require('./src/realtime/socket');
 const { installShutdown } = require('./src/platform/health');
+const { startMetricsServer } = require('./src/platform/metrics');
 const { installApplicationLogSink } = require('./src/services/logs');
 const { createApp } = require('./app');
 
@@ -104,11 +105,23 @@ async function start() {
     }
   });
 
+  const metricsServer = await startMetricsServer({
+    port: Number(process.env.METRICS_PORT || env.METRICS_PORT || 9101),
+    processName: 'api',
+    sequelize,
+    queues,
+    models,
+    tlsCertPath: env.TLS_CERT_PATH,
+    getWsConnections: () => (realtime ? realtime.getState().connections : 0),
+    log,
+  });
+
   installShutdown({
     server,
     io: realtime,
     queues: queues.list(),
     onBeforeClose: [
+      () => metricsServer.close(),
       () => { if (appLogSink) appLogSink.uninstall(); },
       async () => {
         await configSub.unsubscribe(configChannel, realtimeChannel).catch(() => {});

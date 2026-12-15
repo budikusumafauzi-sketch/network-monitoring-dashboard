@@ -47,6 +47,7 @@ const { recordEventLog, installApplicationLogSink } = require('./src/services/lo
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
+const { startMetricsServer, recordPollResult } = require('./src/platform/metrics');
 
 async function startWorker() {
   const log = createLogger({
@@ -243,11 +244,13 @@ async function startWorker() {
           raw: true,
         });
         if (!dev || !dev.is_monitored || !dev.icmp_enabled) return { skipped: true };
+        const t0 = Date.now();
         const probe = await probeIcmp(dev.ip_address, {
           probes: job.data.probes || icmpCfg.probes,
           timeoutSec: Math.max(1, Math.round(env.ICMP_TIMEOUT_MS / 1000)),
           now: job.data.bucketTs ? new Date(job.data.bucketTs) : new Date(),
         });
+        recordPollResult('icmp', (Date.now() - t0) / 1000, probe.status !== 'down');
         const res = await applyIcmpResult({
           models,
           redis: stateRedis,
@@ -317,8 +320,10 @@ async function startWorker() {
           return { skipped: true };
         }
         const now = job.data.bucketTs ? new Date(job.data.bucketTs) : new Date();
+        const snmpStart = Date.now();
         if (job.name === 'probe' || job.data.pollClass === 'probe') {
           const res = await probeCapabilities({ models, env, device: dev, now });
+          recordPollResult('snmp', (Date.now() - snmpStart) / 1000, Boolean(res.ok));
           if (res.ok) await discoverInterfaces({ models, env, device: dev, now });
           await recordCollectorHeartbeat({
             models,
@@ -547,10 +552,20 @@ async function startWorker() {
     log.info('Deterministic DEMO replay ticker active (5s cadence; set DEMO_FREEZE=1 to freeze)');
   }
 
+  const metricsServer = await startMetricsServer({
+    port: Number(process.env.METRICS_PORT || env.METRICS_PORT || 9102),
+    processName: 'worker',
+    sequelize,
+    queues,
+    models,
+    log,
+  });
+
   installShutdown({
     workers,
     queues: queues.list(),
     onBeforeClose: [
+      () => metricsServer.close(),
       () => { if (appLogSink) appLogSink.uninstall(); },
       () => outbox.stop(),
       async () => {

@@ -12,6 +12,7 @@ const { createRedisClient, modeKey } = require('./src/config/redis');
 const { getModels } = require('./src/models');
 const { createQueueRegistry } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
+const { startMetricsServer, recordIngest } = require('./src/platform/metrics');
 const { recordCollectorHeartbeat } = require('./src/collectors/icmp');
 const { startSyslogServer, loadKnownDeviceIpMap } = require('./src/collectors/syslog');
 const { startFlowServer } = require('./src/collectors/decoders');
@@ -81,6 +82,7 @@ async function startCollector() {
     maxPerSourcePerSec: Number(process.env.SYSLOG_MAX_PER_SOURCE_PER_SEC || 500),
     isKnownSource: (ip) => knownIps.has(ip),
     onBatch: async (batch) => {
+      recordIngest('syslog', 'ok', Array.isArray(batch) ? batch.length : 1);
       await ingestEventsQueue.add('syslog-batch', { batch });
     },
     onError: (err) => log.warn({ err: err.message }, 'Syslog listener error'),
@@ -95,6 +97,7 @@ async function startCollector() {
     maxFlowsPerExporterPerSec: Number(process.env.FLOW_MAX_PER_EXPORTER_PER_SEC || 5000),
     isKnownExporter: (ip) => knownIps.has(ip),
     onBatch: async (batch) => {
+      recordIngest('netflow', 'ok', Array.isArray(batch) ? batch.length : 1);
       await ingestFlowsQueue.add('flow-batch', { batch });
     },
     onError: (err) => log.warn({ err: err.message }, 'Flow listener error'),
@@ -140,9 +143,18 @@ async function startCollector() {
   }, 5000);
   hbTimer.unref();
 
+  const metricsServer = await startMetricsServer({
+    port: Number(process.env.METRICS_PORT || env.METRICS_PORT || 9103),
+    processName: 'collector',
+    sequelize,
+    models,
+    log,
+  });
+
   installShutdown({
     queues: queues.list(),
     onBeforeClose: [
+      () => metricsServer.close(),
       () => { if (appLogSink) appLogSink.uninstall(); },
       () => syslogServer.close(),
       () => flowServer.close(),

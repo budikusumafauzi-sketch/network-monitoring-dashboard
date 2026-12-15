@@ -1,0 +1,48 @@
+// Grafana Alloy log pipeline (R-OBS-01, ADR-10): collects Docker stdout JSON logs -> Loki
+discovery.docker "noc_containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "noc_logs" {
+  targets = discovery.docker.noc_containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+}
+
+loki.source.docker "noc_docker" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.noc_logs.output
+  forward_to = [loki.process.noc_json.receiver]
+}
+
+loki.process "noc_json" {
+  stage.json {
+    expressions = {
+      level    = "level",
+      mode     = "mode",
+      service  = "service",
+      trace_id = "trace_id",
+      req_id   = "req_id",
+    }
+  }
+
+  stage.labels {
+    values = {
+      level   = "",
+      mode    = "",
+      service = "",
+    }
+  }
+
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
