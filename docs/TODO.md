@@ -14,11 +14,11 @@
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1…5 | 22 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0-r1` (§2) |
 | P1 Monitoring + six pages | G1 | T-101…T-121 (21) + T-fix-6…10 | 21 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G1-r1` (§2) |
-| P2 Reliability + observability | G2 | T-201…T-210 (10) | 0 | 0 | ☐ in progress | — |
+| P2 Reliability + observability | G2 | T-201…T-210 (10) | 1 | 0 | ☐ in progress | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-201` · Last session: 2026-12-15 · Last commit: `T-fix-10` · Mode under test: DEMO + LIVE
+Current task: `T-202` · Last session: 2026-12-15 · Last commit: `T-201` · Mode under test: DEMO + LIVE
 
 <sub>*All 22 P0 tasks + `T-fix-1…5` and all 21 P1 tasks + `T-fix-6…7` are `[x]` DONE locally; 4 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions check, `BLK-04` prod SMTP/Slack/PagerDuty creds, `BLK-05` physical LAN router/switch + Linux `network_mode: host`) are logged in §5 (`BLK-03` resolved in `T-fix-2`).</sub>
 
@@ -90,6 +90,7 @@ Format: `date | task | decision | rationale | rule/ADR ref | status`. Defaults f
 | 2026-12-10 | T-118 | Install `pngjs@7.0.0` (`MIT`, `node >=14.19.0`) and `pixelmatch@8.0.0` (`ISC`, ESM via dynamic `import()`) in `frontend/` `devDependencies` for `scripts/visual-diff.js` | Permissive licenses (0 GPL); implements `SKILL P-25` & `WORKFLOW §8` pixel/token QA alongside `playwright@1.65.2` | R-GOV-07, R-TEST-07, P-25 | applied |
 | 2026-12-15 | P2 | Standing P2 external-blocker policy: when any P2 task needs an unavailable remote host, registry (e.g. image pull blocked by local TLS proxy), or external credential (e.g. S3, remote deploy host for `T-207`), mark that part `BLOCKED-EXTERNAL` with exact owner commands and validate configurations locally (`docker compose config`, `promtool`, workflow YAML lint, local tests) instead of stopping | Explicit owner G1 `FEEDBACK` order (highest authority per RULES §0.1) | R-GOV-03, RULES §0.1 | in force |
 | 2026-12-15 | T-fix-8 | Redis-down security policy: fail closed (`503 SERVICE_UNAVAILABLE`) for `login`, `refresh`, lockout checks, `idempotency`, sensitive endpoints (`export`, `poll-now`, `settingsWrite`), and ALL mutating HTTP methods (`POST`/`PUT`/`PATCH`/`DELETE`); enforce session-revocation via MySQL `RefreshTokens` fallback (0 bypass); degrade rate limiting to Nginx edge limits ONLY for safe read methods (`GET`/`HEAD`/`OPTIONS`) on general limiters with structured Pino `warn` (`rate_limit_redis_degraded`) and counter metric (`noc_rate_limit_redis_degraded_total`) | Explicit owner G1 `FEEDBACK` security review of `T-fix-7` balancing fail-closed auth/write security with `R-REL-14` historical MySQL read availability | R-SEC-04/06/15/16, R-REL-14, RULES §0.1 | applied |
+| 2026-12-15 | T-201 | Install `@opentelemetry/{api@1.10.0,sdk-node@0.302.0,exporter-trace-otlp-http@0.302.0,auto-instrumentations-node@0.84.1}` (`Apache-2.0`), disable cloud resource detectors (`autoDetectResources: false`), and add `"cross-spawn": "^7.1.1"` override in `backend/package.json` | Eliminates `GHSA-ghv9-86vm-4v8m` critical transitive advisory while keeping zero GPL deps and avoiding startup metadata probes (`R-SEC-10`) | R-OBS-02, R-SEC-22, R-GOV-07 | applied |
 
 ## 4. Defects register (from ARCHITECTURE §13; agent updates status)
 

@@ -21,7 +21,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
-COPY --chown=node:node package.json .sequelizerc server.js worker.js app.js ./
+COPY --chown=node:node package.json .sequelizerc server.js worker.js collector.js app.js ./
 COPY --chown=node:node migrations ./migrations
 COPY --chown=node:node seeders ./seeders
 COPY --chown=node:node src ./src
@@ -36,4 +36,4 @@ HEALTHCHECK --interval=15s --timeout=3s --start-period=15s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 5000) + '/health/live').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "--max-old-space-size=384", "server.js"]
+CMD ["node", "--max-old-space-size=384", "--require", "./src/platform/otel.js", "server.js"]

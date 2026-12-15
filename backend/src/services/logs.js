@@ -6,6 +6,7 @@ const { QueryTypes } = require('sequelize');
 const { modeKey } = require('../config/redis');
 const { csvCell, evaluateCollectorFreshness, resolveQueryNow } = require('../utils/metrics');
 const { setWarnLogListener } = require('../utils/logger');
+const { getActiveTraceId } = require('../platform/otel');
 const { computeDedupHash, readLogSettings, classifyEventClass } = require('../collectors/syslog');
 const { openAlert, mutateAlertState } = require('./alerts');
 
@@ -302,6 +303,7 @@ async function recordEventLog(ctx) {
     ctx.dedupSuffix || crypto.randomBytes(6).toString('hex'),
   ]);
 
+  const resolvedTraceId = ctx.traceId || getActiveTraceId() || null;
   const row = await models.EventLog.create({
     device_id: ctx.deviceId ?? null,
     source_type: ctx.sourceType,
@@ -312,7 +314,7 @@ async function recordEventLog(ctx) {
     event_class: eventClass,
     message: msg,
     raw_payload: ctx.rawPayload ?? null,
-    trace_id: ctx.traceId && /^[0-9a-fA-F]{32}$/.test(ctx.traceId) ? ctx.traceId : null,
+    trace_id: resolvedTraceId && /^[0-9a-fA-F]{32}$/.test(resolvedTraceId) ? resolvedTraceId : null,
     alert_id: ctx.alertId ?? null,
     occurrence_count: 1,
     occurred_at: occurredAt,
@@ -396,7 +398,7 @@ function installApplicationLogSink(opts) {
       appName: service,
       hostname: service,
       message: msg,
-      traceId: typeof rec.trace_id === 'string' ? rec.trace_id : null,
+      traceId: typeof rec.trace_id === 'string' ? rec.trace_id : getActiveTraceId() || null,
       rawPayload: { level: lvl, service, mode: rec.mode || opts.env.DATA_MODE, ...safeExtra },
       occurredAt: new Date(),
     });

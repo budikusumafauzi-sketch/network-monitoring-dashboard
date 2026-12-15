@@ -29,6 +29,10 @@
   "keywords": [],
   "author": "",
   "dependencies": {
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "^0.84.1",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
+    "@opentelemetry/sdk-node": "^0.302.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "bcrypt": "^5.1.1",
     "bullmq": "^6.7.13",
@@ -54,7 +58,8 @@
     "zod": "^4.6.7"
   },
   "overrides": {
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "cross-spawn": "^7.1.1"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "2.1.9",

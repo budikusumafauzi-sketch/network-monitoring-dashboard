@@ -49,6 +49,7 @@ x-backend-env: &backend-env
   SMTP_FROM: ${SMTP_FROM:-}
   LOG_LEVEL: ${LOG_LEVEL:-info}
   OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
   DEMO_FREEZE: ${DEMO_FREEZE:-false}
   DEMO_DEFAULT_PASSWORD: ${DEMO_DEFAULT_PASSWORD:-DemoNoc!2026#Pass}
 
@@ -172,6 +173,7 @@ services:
     environment:
       <<: *backend-env
       SERVICE_NAME: noc-api
+      OTEL_SERVICE_NAME: noc-api
       METRICS_PORT: 9101
     cap_drop:
       - ALL
@@ -215,10 +217,11 @@ services:
     profiles: ['demo', 'live']
     restart: unless-stopped
     stop_grace_period: 30s
-    command: ['node', '--max-old-space-size=384', 'worker.js']
+    command: ['node', '--max-old-space-size=384', '--require', './src/platform/otel.js', 'worker.js']
     environment:
       <<: *backend-env
       SERVICE_NAME: noc-worker
+      OTEL_SERVICE_NAME: noc-worker
       METRICS_PORT: 9102
     # Non-root ICMP echo socket access (R-INF-04)
     sysctls:
@@ -258,6 +261,47 @@ services:
       resources:
         limits:
           cpus: '1.0'
+          memory: 512M
+    logging: *default-logging
+
+  collector:
+    image: noc-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    profiles: ['live']
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ['node', '--max-old-space-size=384', '--require', './src/platform/otel.js', 'collector.js']
+    environment:
+      <<: *backend-env
+      SERVICE_NAME: noc-collector
+      OTEL_SERVICE_NAME: noc-collector
+      METRICS_PORT: 9103
+    ports:
+      - '${SYSLOG_HOST_PORT:-514}:5514/udp'
+      - '${NETFLOW_HOST_PORT:-2055}:2055/udp'
+      - '${SFLOW_HOST_PORT:-6343}:6343/udp'
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - backend
+    deploy:
+      resources:
+        limits:
+          cpus: '0.75'
           memory: 512M
     logging: *default-logging
 

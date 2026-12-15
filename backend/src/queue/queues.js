@@ -3,6 +3,7 @@
 
 const { Queue } = require('bullmq');
 const { isRedisDisconnected } = require('../config/redis');
+const { withBullMqProducerSpan } = require('../platform/otel');
 
 /**
  * Authoritative BullMQ queue catalog matching docs/ARCHITECTURE.md §9 (R-REL-04).
@@ -167,6 +168,9 @@ function createQueueRegistry({ env, connection, prefixOverride }) {
         removeOnFail: { count: spec.removeOnFail },
       },
     });
+    const origAdd = q.add.bind(q);
+    q.add = (jobName, data, jobOpts) =>
+      withBullMqProducerSpan(name, jobName, data, (tracedData) => origAdd(jobName, tracedData, jobOpts));
     instances.set(name, q);
     return q;
   }

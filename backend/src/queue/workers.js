@@ -4,6 +4,7 @@
 const { Worker } = require('bullmq');
 const { QUEUE_CATALOG, jitteredBackoff, queuePrefix } = require('./queues');
 const { logger } = require('../utils/logger');
+const { withBullMqConsumerSpan } = require('../platform/otel');
 
 /**
  * Wrap a job processor with a hard per-job timeout timer cleaned up in `finally` (R-REL-01, R-REL-06).
@@ -54,7 +55,8 @@ function createWorker(queueName, processor, opts) {
   const concurrency = opts.concurrency ?? spec.concurrency;
   const prefix = opts.prefixOverride || queuePrefix(opts.env.DATA_MODE);
 
-  const worker = new Worker(queueName, withJobTimeout(processor, timeoutMs), {
+  const tracedProcessor = (job) => withBullMqConsumerSpan(queueName, job, () => Promise.resolve(processor(job)));
+  const worker = new Worker(queueName, withJobTimeout(tracedProcessor, timeoutMs), {
     connection: opts.connection,
     prefix,
     concurrency,
