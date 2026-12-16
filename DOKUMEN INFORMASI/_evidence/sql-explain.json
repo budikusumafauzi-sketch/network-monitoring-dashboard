@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T15:38:35.567Z",
+  "generated_at": "2026-12-16T14:57:11.724Z",
   "migration": "0014-indexes-cleanup.js",
   "before_baseline": {
     "overview_rollups": {
@@ -45,7 +45,7 @@
         "type": "ALL",
         "possible_keys": "uniq_if_metrics_ts,idx_if_metrics_collected_at",
         "key": null,
-        "rows": 78,
+        "rows": 96,
         "extra": "Using where; Using filesort"
       }
     ],
@@ -103,7 +103,7 @@
         "type": "index",
         "possible_keys": "idx_event_logs_cursor,idx_event_logs_sev_time",
         "key": "idx_event_logs_sev_time",
-        "rows": 630,
+        "rows": 635,
         "extra": "Using where; Using index"
       }
     ],
@@ -133,7 +133,7 @@
         "type": "ref",
         "possible_keys": "idx_alerts_status_sev_trig,idx_alerts_status_resolved_at",
         "key": "idx_alerts_status_sev_trig",
-        "rows": 5,
+        "rows": 2,
         "extra": "Using where; Using index; Using filesort"
       }
     ],
@@ -150,11 +150,11 @@
     "flows_recent": [
       {
         "table": "TrafficFlows",
-        "type": "ALL",
+        "type": "index",
         "possible_keys": "idx_traffic_flows_received_at",
-        "key": null,
+        "key": "idx_traffic_flows_received_at",
         "rows": 24,
-        "extra": "Using where; Using filesort"
+        "extra": "Using where; Backward index scan"
       }
     ],
     "checks_recent": [
@@ -163,7 +163,7 @@
         "type": "range",
         "possible_keys": "idx_checks_collected_at",
         "key": "idx_checks_collected_at",
-        "rows": 116,
+        "rows": 1,
         "extra": "Using index condition; Using where"
       }
     ]
@@ -171,17 +171,17 @@
   "query_counts_uncached": {
     "/api/v1/overview?range=1h": {
       "status": 200,
-      "queries": 27,
-      "maxQueries": 28
+      "queries": 28,
+      "maxQueries": 30
     },
     "/api/v1/devices?limit=50": {
       "status": 200,
-      "queries": 3,
+      "queries": 2,
       "maxQueries": 5
     },
     "/api/v1/devices/summary": {
       "status": 200,
-      "queries": 16,
+      "queries": 17,
       "maxQueries": 18
     },
     "/api/v1/topology": {
@@ -206,7 +206,7 @@
     },
     "/api/v1/settings": {
       "status": 200,
-      "queries": 3,
+      "queries": 4,
       "maxQueries": 6
     },
     "/api/v1/overview?range=1h (cached)": {
@@ -217,8 +217,8 @@
   },
   "n_plus_one_invariance": {
     "/api/v1/devices": {
-      "limit5": 3,
-      "limit50": 3
+      "limit5": 2,
+      "limit50": 2
     },
     "/api/v1/logs": {
       "limit5": 3,
@@ -230,5 +230,5 @@
     }
   },
   "fragmentation_over_30pct_gt_1mb": 0,
-  "tables_checked": 24
+  "tables_checked": 25
 }
