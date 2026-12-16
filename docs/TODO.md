@@ -14,11 +14,11 @@
 |---|---|---|---|---|---|---|
 | P0 Foundation | G0 | T-001…T-022 (22) + T-fix-1…5 | 22 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G0-r1` (§2) |
 | P1 Monitoring + six pages | G1 | T-101…T-121 (21) + T-fix-6…10 | 21 (+5 fixes) | 0* | ✅ pass (w/ blockers) | `checkpoint/G1-r1` (§2) |
-| P2 Reliability + observability | G2 | T-201…T-210 (10) | 7 | 0 | ☐ in progress | — |
+| P2 Reliability + observability | G2 | T-201…T-210 (10) | 8 | 0 | ☐ in progress | — |
 | P3 Scale roadmap | G3 | T-301…T-305 (5) | 0 | 0 | ☐ not run | — |
 | Final | GF | T-901…T-904 (4) | 0 | 0 | ☐ not run | — |
 
-Current task: `T-208` · Last session: 2026-12-15 · Last commit: `T-207` · Mode under test: DEMO + LIVE
+Current task: `T-209` · Last session: 2026-12-16 · Last commit: `T-208` · Mode under test: DEMO + LIVE
 
 <sub>*All 22 P0 tasks + `T-fix-1…5` and all 21 P1 tasks + `T-fix-6…7` are `[x]` DONE locally; 4 external follow-ups (`BLK-01` prod TLS cert, `BLK-02` remote GitHub Actions check, `BLK-04` prod SMTP/Slack/PagerDuty creds, `BLK-05` physical LAN router/switch + Linux `network_mode: host`) are logged in §5 (`BLK-03` resolved in `T-fix-2`).</sub>
 

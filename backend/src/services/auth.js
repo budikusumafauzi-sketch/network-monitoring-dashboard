@@ -332,6 +332,26 @@ async function login({ models, redis, env }, { email, password, ip, userAgent, r
 
   await clearLockout(redis, env, normalizedEmail);
 
+  // T-208 FIDO2 MFA enforcement: if `security.mfa_enforced=true` and user has enrolled WebAuthn keys,
+  // issue a short-lived WebAuthn challenge instead of an access/refresh session until assertion succeeds.
+  const webauthn = require('./webauthn');
+  if (await webauthn.isMfaChallengeRequired({ models }, user.id)) {
+    const challenge = await webauthn.beginAuthentication({ models, redis, env }, user);
+    return {
+      mfa_required: true,
+      challenge_token: challenge.challenge_token,
+      options: challenge.options,
+    };
+  }
+
+  return issueSessionForUser({ models, env }, user, { ip, userAgent, requestId });
+}
+
+/**
+ * Issue a fresh access JWT + opaque rotating refresh token family for a verified user.
+ * Shared by standard password login and FIDO2 WebAuthn MFA verification (T-208).
+ */
+async function issueSessionForUser({ models, env }, user, { ip, userAgent, requestId } = {}) {
   const now = new Date();
   const familyId = crypto.randomUUID();
   const refreshToken = newRefreshToken();
@@ -368,9 +388,9 @@ async function login({ models, redis, env }, { email, password, ip, userAgent, r
     );
   });
 
-  // Warm permission cache invalidation not needed unless changed, keep consistent
   const accessToken = signAccessToken(user, familyId, env);
   return {
+    mfa_required: false,
     access_token: accessToken,
     token_type: 'Bearer',
     expires_in: env.ACCESS_TTL_MIN * 60,
@@ -697,6 +717,7 @@ module.exports = {
   getLockoutCount,
   incrementLockout,
   login,
+  issueSessionForUser,
   rotateRefresh,
   logout,
   registerPublic,

@@ -26,7 +26,7 @@ function initModels(sequelize) {
   const telemetry = defineTelemetryModels(sequelize);
   const events = defineEventModels(sequelize);
 
-  const { User, RefreshToken, AuditLog } = auth;
+  const { User, RefreshToken, AuditLog, WebAuthnCredential } = auth;
   const { DeviceGroup, MonitoredSubnet, CredentialProfile, Device } = inventory;
   const { SystemSetting, NotificationChannel, CollectorSource } = system;
   const { DeviceState, DeviceInterface, MonitoringCheck, DeviceMetric, InterfaceMetric, MetricRollup, TrafficFlow, NetworkLink } = telemetry;
@@ -38,6 +38,9 @@ function initModels(sequelize) {
 
   User.hasMany(AuditLog, { foreignKey: 'user_id', as: 'auditLogs', onDelete: 'SET NULL' });
   AuditLog.belongsTo(User, { foreignKey: 'user_id', as: 'user', onDelete: 'SET NULL' });
+
+  User.hasMany(WebAuthnCredential, { foreignKey: 'user_id', as: 'webauthnCredentials', onDelete: 'CASCADE' });
+  WebAuthnCredential.belongsTo(User, { foreignKey: 'user_id', as: 'user', onDelete: 'CASCADE' });
 
   // Inventory associations (never cascade from Users into Devices — fixes D-14)
   User.hasMany(Device, { foreignKey: 'created_by', as: 'createdDevices', onDelete: 'SET NULL' });
@@ -168,6 +171,7 @@ function initModels(sequelize) {
     User,
     RefreshToken,
     AuditLog,
+    WebAuthnCredential,
     DeviceGroup,
     MonitoredSubnet,
     CredentialProfile,
@@ -495,6 +499,20 @@ function serializeAuditLog(row) {
   };
 }
 
+function serializeWebAuthnCredential(row) {
+  const c = plain(row);
+  if (!c) return null;
+  return {
+    id: Number(c.id),
+    user_id: Number(c.user_id),
+    label: c.label,
+    counter: Number(c.counter || 0),
+    transports: Array.isArray(c.transports) ? c.transports : [],
+    created_at: c.created_at ? new Date(c.created_at).toISOString() : null,
+    last_used_at: c.last_used_at ? new Date(c.last_used_at).toISOString() : null,
+  };
+}
+
 module.exports = {
   initModels,
   getModels,
@@ -502,6 +520,7 @@ module.exports = {
   formatAlertCode,
   formatEventCode,
   serializeUser,
+  serializeWebAuthnCredential,
   serializeDevice,
   serializeDeviceState,
   serializeInterface,

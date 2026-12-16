@@ -219,7 +219,66 @@ function defineAuthModels(sequelize) {
     }
   );
 
-  return { User, RefreshToken, AuditLog };
+  const WebAuthnCredential = sequelize.define(
+    'WebAuthnCredential',
+    {
+      id: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        autoIncrement: true,
+        primaryKey: true,
+      },
+      user_id: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+      },
+      credential_id: {
+        type: DataTypes.BLOB,
+        allowNull: false,
+        unique: true,
+      },
+      public_key: {
+        type: DataTypes.BLOB,
+        allowNull: false,
+      },
+      counter: {
+        type: DataTypes.BIGINT.UNSIGNED,
+        allowNull: false,
+        defaultValue: 0,
+      },
+      transports: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      label: {
+        type: DataTypes.STRING(120),
+        allowNull: false,
+        defaultValue: 'Security Key',
+      },
+      created_at: {
+        type: DataTypes.DATE(3),
+        allowNull: false,
+        defaultValue: DataTypes.NOW,
+      },
+      last_used_at: {
+        type: DataTypes.DATE(3),
+        allowNull: true,
+      },
+    },
+    {
+      tableName: 'WebAuthnCredentials',
+      timestamps: false,
+      underscored: true,
+    }
+  );
+
+  WebAuthnCredential.prototype.toJSON = function toJSON() {
+    const v = { ...this.get() };
+    delete v.public_key;
+    delete v.credential_id;
+    return v;
+  };
+
+  return { User, RefreshToken, AuditLog, WebAuthnCredential };
 }
 
 module.exports = { defineAuthModels };

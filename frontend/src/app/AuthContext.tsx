@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { startAuthentication } from '@simplewebauthn/browser';
 import {
   api,
   onAccessTokenChange,
@@ -91,7 +92,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await api.post('/api/auth/login', { email, password });
-    const parsed = AuthSessionSchema.parse(res.data);
+    let sessionPayload = res.data;
+    if (sessionPayload && sessionPayload.mfa_required === true && sessionPayload.challenge_token && sessionPayload.options) {
+      const assertion = await startAuthentication({ optionsJSON: sessionPayload.options });
+      const verified = await api.post('/api/auth/mfa/authenticate/verify', {
+        challenge_token: sessionPayload.challenge_token,
+        response: assertion,
+      });
+      sessionPayload = verified.data;
+    }
+    const parsed = AuthSessionSchema.parse(sessionPayload);
     setAccessToken(parsed.access_token);
     setUser(parsed.user);
     setSessionExpired(false);

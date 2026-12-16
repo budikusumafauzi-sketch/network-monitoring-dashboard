@@ -941,6 +941,13 @@ describe('T-206 Interactive Behavior Tests (DeviceDrawer, DeviceModal R-SEC-18, 
       }
       if (url === '/api/v1/credentials') return { data: { items: [] } };
       if (url === '/api/v1/channels') return { data: { items: [] } };
+      if (url === '/api/auth/mfa/credentials') {
+        return {
+          data: {
+            items: [{ id: 11, label: 'YubiKey 5C Lab', counter: 2, transports: ['usb'], created_at: '2026-12-08T14:00:00Z', last_used_at: null }],
+          },
+        };
+      }
       if (url === '/api/v1/settings/audit') {
         return {
           data: {
@@ -1006,5 +1013,10 @@ describe('T-206 Interactive Behavior Tests (DeviceDrawer, DeviceModal R-SEC-18, 
     // Trigger Discover Now on subnet row (T-121)
     fireEvent.click(screen.getByRole('button', { name: /Discover/i }));
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith('/api/v1/subnets/1/discover', {}));
+
+    // Open FIDO2 / WebAuthn Security Keys modal from ST-18 (T-208)
+    fireEvent.click(screen.getByRole('button', { name: /NOT ENFORCED/i }));
+    await waitFor(() => expect(screen.getByText('FIDO2 / WebAuthn Security Keys')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('YubiKey 5C Lab')).toBeInTheDocument());
   });
 });

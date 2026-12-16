@@ -4,6 +4,7 @@
 const { z } = require('zod');
 const { modeKey } = require('../config/redis');
 const { computeStorageAllocation } = require('./retention');
+const { getMfaPolicyStatus } = require('./webauthn');
 const { hmacSha256Hex, sha256Hex, safeEqual } = require('../utils/crypto');
 const { writeAudit } = require('./auth');
 const { serializeAuditLog } = require('../models');
@@ -504,7 +505,7 @@ async function getSettings({ models, redis, env }, opts = {}) {
   });
 
   const mfaSetting = Boolean(snapshot.settings['security.mfa_enforced']);
-  const mfaEnforced = env.DATA_MODE === 'demo' ? mfaSetting : false; // Honest until T-208 WebAuthn enrollment
+  const mfa = await getMfaPolicyStatus({ models, mfaSetting });
 
   return {
     meta: {
@@ -519,10 +520,7 @@ async function getSettings({ models, redis, env }, opts = {}) {
     workers_synced: syncInfo.workers_synced,
     settings: snapshot.settings,
     storage,
-    mfa: {
-      enforced: mfaEnforced,
-      label: mfaEnforced ? 'FIDO2 Enforced' : 'NOT ENFORCED',
-    },
+    mfa,
     integrity: snapshot.integrity,
   };
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { startRegistration } from '@simplewebauthn/browser';
 import { api } from '../../lib/api';
 import { queryKeys } from '../../lib/queryKeys';
 import { apiErrorMessage, formatTimeShort, pushToast } from '../../lib/format';
@@ -669,6 +670,137 @@ export function ChannelModal({
             <input className="noc-input noc-input--sm noc-mono" value={recipients} onChange={(e) => setRecipients(e.target.value)} placeholder="alerts@noc.enterprise.corp" />
           </label>
         )}
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- 5. FIDO2 / WebAuthn Security Keys Modal (T-208, OQ-10, ST-18) ---------- */
+export interface WebAuthnCredentialItem {
+  id: number;
+  label: string;
+  counter: number;
+  transports: string[];
+  created_at: string | null;
+  last_used_at: string | null;
+}
+
+export function MfaCredentialsModal({
+  open,
+  isAdmin,
+  mfaPolicyEnabled,
+  onTogglePolicy,
+  onClose,
+}: {
+  open: boolean;
+  isAdmin: boolean;
+  mfaPolicyEnabled: boolean;
+  onTogglePolicy: (next: boolean) => void;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const [label, setLabel] = useState('Security Key');
+
+  const credsQ = useQuery({
+    queryKey: ['auth', 'mfa', 'credentials'],
+    enabled: open,
+    queryFn: async () => {
+      const res = await api.get<{ items: WebAuthnCredentialItem[] }>('/api/auth/mfa/credentials');
+      return res.data.items || [];
+    },
+  });
+
+  const enrollMut = useMutation({
+    mutationFn: async () => {
+      const optRes = await api.post<{ challenge_token: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>(
+        '/api/auth/mfa/register/options',
+        {}
+      );
+      const attestation = await startRegistration({ optionsJSON: optRes.data.options });
+      return api.post('/api/auth/mfa/register/verify', {
+        challenge_token: optRes.data.challenge_token,
+        label: label.trim() || 'FIDO2 Security Key',
+        response: attestation,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['auth', 'mfa', 'credentials'] });
+      qc.invalidateQueries({ queryKey: queryKeys.settings });
+      pushToast('FIDO2 security key enrolled.', 'success');
+    },
+    onError: (err) => pushToast(apiErrorMessage(err, 'WebAuthn enrollment failed'), 'error'),
+  });
+
+  const delMut = useMutation({
+    mutationFn: async (id: number) => api.delete(`/api/auth/mfa/credentials/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['auth', 'mfa', 'credentials'] });
+      qc.invalidateQueries({ queryKey: queryKeys.settings });
+      pushToast('Security key revoked.', 'info');
+    },
+    onError: (err) => pushToast(apiErrorMessage(err, 'Failed to revoke key'), 'error'),
+  });
+
+  const items = credsQ.data || [];
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="FIDO2 / WebAuthn Security Keys"
+      subtitle="ST-18 reports FIDO2 Enforced only when policy is enabled and at least one key is enrolled (OQ-10)"
+      footer={<Button variant="ghost" onClick={onClose}>Close</Button>}
+    >
+      <div style={{ display: 'grid', gap: 12 }}>
+        <div className="st-inset-row">
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 13 }}>Require FIDO2 MFA on Login</div>
+            <div className="noc-mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+              Applies to enrolled accounts; save Settings to persist policy change
+            </div>
+          </div>
+          <Toggle
+            disabled={!isAdmin}
+            checked={mfaPolicyEnabled}
+            onChange={onTogglePolicy}
+            label="Require FIDO2 MFA on Login"
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input
+            className="noc-input noc-input--sm"
+            style={{ flex: 1 }}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="Key label (e.g. YubiKey 5C)"
+          />
+          <Button variant="primary" disabled={enrollMut.isPending} onClick={() => enrollMut.mutate()}>
+            {enrollMut.isPending ? 'Waiting for key…' : '+ Enroll FIDO2 Key'}
+          </Button>
+        </div>
+
+        <div className="st-list">
+          {items.length === 0 ? (
+            <div className="noc-mono" style={{ fontSize: 11.5, color: 'var(--text-muted)', padding: '8px 0' }}>
+              No FIDO2 security keys enrolled for this account.
+            </div>
+          ) : (
+            items.map((k) => (
+              <div key={k.id} className="st-subnet-row">
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 600, fontSize: 12.5 }}>{k.label}</div>
+                  <div className="noc-mono" style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                    Uses: {k.counter} · Added {k.created_at ? formatTimeShort(k.created_at) : '—'}
+                  </div>
+                </div>
+                <Button variant="ghost" disabled={delMut.isPending} onClick={() => delMut.mutate(k.id)}>
+                  Revoke
+                </Button>
+              </div>
+            ))
+          )}
+        </div>
       </div>
     </Modal>
   );

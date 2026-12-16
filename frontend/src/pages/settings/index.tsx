@@ -10,6 +10,7 @@ import {
   AddDiscoveryTargetModal,
   AuditTrailDrawer,
   ChannelModal,
+  MfaCredentialsModal,
   UserModal,
   type ChannelItem,
   type CredentialItem,
@@ -87,6 +88,7 @@ export default function SettingsPage() {
   const [discModalOpen, setDiscModalOpen] = useState(false);
   const [channelModalOpen, setChannelModalOpen] = useState(false);
   const [editingChannel, setEditingChannel] = useState<ChannelItem | null>(null);
+  const [mfaModalOpen, setMfaModalOpen] = useState(false);
 
   const settingsQ = useQuery({
     queryKey: queryKeys.settings,
@@ -680,9 +682,16 @@ export default function SettingsPage() {
 
             <div className="st-kv-row" data-dm="ST-18">
               <span>Multi-Factor Auth</span>
-              <span
+              <button
+                type="button"
                 className="noc-mono"
+                title="Manage FIDO2 / WebAuthn security keys (T-208)"
+                onClick={() => setMfaModalOpen(true)}
                 style={{
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  cursor: 'pointer',
                   fontSize: 11.5,
                   color: s.mfa?.enforced ? 'var(--accent)' : 'var(--text-muted)',
                   display: 'inline-flex',
@@ -692,7 +701,7 @@ export default function SettingsPage() {
               >
                 <Icon name="shield" size={14} />
                 {s.mfa?.label || 'NOT ENFORCED'}
-              </span>
+              </button>
             </div>
           </section>
         </div>
@@ -958,6 +967,13 @@ export default function SettingsPage() {
         onClose={() => setDiscModalOpen(false)}
       />
       <ChannelModal open={channelModalOpen} initial={editingChannel} onClose={() => setChannelModalOpen(false)} />
+      <MfaCredentialsModal
+        open={mfaModalOpen}
+        isAdmin={isAdmin}
+        mfaPolicyEnabled={Boolean(draft['security.mfa_enforced'])}
+        onTogglePolicy={(next) => setField('security.mfa_enforced', next)}
+        onClose={() => setMfaModalOpen(false)}
+      />
     </div>
   );
 }

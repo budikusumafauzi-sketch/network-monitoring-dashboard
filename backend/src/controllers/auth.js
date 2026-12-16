@@ -3,7 +3,23 @@
 
 const { z } = require('zod');
 const authService = require('../services/auth');
+const webauthnService = require('../services/webauthn');
 const { serializeUser } = require('../models');
+
+const mfaRegisterVerifySchema = z
+  .object({
+    challenge_token: z.string().min(12).max(128),
+    label: z.string().trim().min(1).max(120).optional(),
+    response: z.record(z.string(), z.unknown()),
+  })
+  .strict();
+
+const mfaAuthVerifySchema = z
+  .object({
+    challenge_token: z.string().min(12).max(128),
+    response: z.record(z.string(), z.unknown()),
+  })
+  .strict();
 
 const loginSchema = z
   .object({
@@ -58,6 +74,14 @@ function createAuthController(deps) {
           password: req.body.password,
           ...reqMeta(req),
         });
+        if (result.mfa_required) {
+          res.status(200).json({
+            mfa_required: true,
+            challenge_token: result.challenge_token,
+            options: result.options,
+          });
+          return;
+        }
         res.cookie(
           authService.REFRESH_COOKIE_NAME,
           result.refresh_token,
@@ -169,6 +193,62 @@ function createAuthController(deps) {
         next(err);
       }
     },
+
+    async mfaListCredentials(req, res, next) {
+      try {
+        const items = await webauthnService.listUserCredentials(deps, req.user.id);
+        res.status(200).json({ items });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async mfaRegisterOptions(req, res, next) {
+      try {
+        const out = await webauthnService.beginRegistration(deps, req.user);
+        res.status(200).json(out);
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async mfaRegisterVerify(req, res, next) {
+      try {
+        const credential = await webauthnService.finishRegistration(deps, req.user, req.body, reqMeta(req));
+        res.status(201).json({ credential });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async mfaAuthVerify(req, res, next) {
+      try {
+        const { user } = await webauthnService.verifyAuthentication(deps, req.body, reqMeta(req));
+        const session = await authService.issueSessionForUser(deps, user, reqMeta(req));
+        res.cookie(
+          authService.REFRESH_COOKIE_NAME,
+          session.refresh_token,
+          authService.refreshCookieOptions(deps.env)
+        );
+        res.status(200).json({
+          access_token: session.access_token,
+          token_type: session.token_type,
+          expires_in: session.expires_in,
+          user: session.user,
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+
+    async mfaDeleteCredential(req, res, next) {
+      try {
+        const out = await webauthnService.deleteUserCredential(deps, req.user, Number(req.params.id), reqMeta(req));
+        res.status(200).json(out);
+      } catch (err) {
+        next(err);
+      }
+    },
   };
 }
 
@@ -176,4 +256,6 @@ module.exports = {
   createAuthController,
   loginSchema,
   registerSchema,
+  mfaRegisterVerifySchema,
+  mfaAuthVerifySchema,
 };

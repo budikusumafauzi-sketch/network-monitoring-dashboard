@@ -2,8 +2,14 @@
 // @ts-check
 
 const express = require('express');
-const { createAuthController, loginSchema, registerSchema } = require('../controllers/auth');
-const { validateBody } = require('../middleware/validate');
+const {
+  createAuthController,
+  loginSchema,
+  registerSchema,
+  mfaRegisterVerifySchema,
+  mfaAuthVerifySchema,
+} = require('../controllers/auth');
+const { validateBody, checkRequest, idParam } = require('../middleware/validate');
 
 /**
  * Auth router (`/api/auth`).
@@ -21,6 +27,13 @@ function createAuthRouter(deps) {
   router.post('/refresh', refreshLim, ctrl.refresh);
   router.post('/logout', ctrl.logout);
   router.get('/me', deps.authenticate, ctrl.me);
+
+  // T-208 FIDO2 WebAuthn MFA ceremonies (OQ-10, ST-18)
+  router.get('/mfa/credentials', deps.authenticate, ctrl.mfaListCredentials);
+  router.post('/mfa/register/options', deps.authenticate, ctrl.mfaRegisterOptions);
+  router.post('/mfa/register/verify', deps.authenticate, validateBody(mfaRegisterVerifySchema), ctrl.mfaRegisterVerify);
+  router.delete('/mfa/credentials/:id', deps.authenticate, idParam('id'), checkRequest, ctrl.mfaDeleteCredential);
+  router.post('/mfa/authenticate/verify', loginLim, validateBody(mfaAuthVerifySchema), ctrl.mfaAuthVerify);
 
   return router;
 }
