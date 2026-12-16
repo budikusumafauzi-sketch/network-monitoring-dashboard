@@ -1,6 +1,6 @@
 name: Deploy & Rollback
 
-# Continuous Deployment & Rollback workflow (T-207, R-INF-09, WORKFLOW §10)
+# Continuous Deployment & Rollback workflow (T-207, T-fix-14, R-INF-09, WORKFLOW §10)
 # Triggered automatically on semantic version tags `vMAJOR.MINOR.PATCH` or manually via workflow_dispatch.
 
 on:
@@ -31,9 +31,8 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: read
-  packages: write
+# Least privilege by default; each job requests only what it strictly needs (T-fix-14)
+permissions: {}
 
 concurrency:
   group: noc-deploy-${{ inputs.environment || 'staging' }}
@@ -49,33 +48,43 @@ jobs:
     name: Build, Trivy Scan & Push GHCR Images
     if: ${{ github.event_name == 'push' || inputs.action == 'deploy' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     outputs:
       release_tag: ${{ steps.meta.outputs.tag }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Resolve release tag
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            TAG="${{ inputs.image_tag }}"
+            TAG="${INPUT_IMAGE_TAG}"
           fi
-          if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
-            echo "Invalid semantic release tag: $TAG" >&2
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "Invalid semantic release tag" >&2
             exit 1
           fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Build backend and web images
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          docker build -t "${BACKEND_IMAGE}:${{ steps.meta.outputs.tag }}" -f backend/Dockerfile backend
-          docker build -t "${WEB_IMAGE}:${{ steps.meta.outputs.tag }}" -f frontend/Dockerfile .
+          set -euo pipefail
+          docker build -t "${BACKEND_IMAGE}:${RELEASE_TAG}" -f backend/Dockerfile backend
+          docker build -t "${WEB_IMAGE}:${RELEASE_TAG}" -f frontend/Dockerfile .
 
       - name: Trivy scan backend image (fail on fixable HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           image-ref: '${{ env.BACKEND_IMAGE }}:${{ steps.meta.outputs.tag }}'
           format: 'table'
@@ -84,7 +93,7 @@ jobs:
           severity: 'HIGH,CRITICAL'
 
       - name: Trivy scan web image (fail on fixable HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           image-ref: '${{ env.WEB_IMAGE }}:${{ steps.meta.outputs.tag }}'
           format: 'table'
@@ -93,32 +102,40 @@ jobs:
           severity: 'HIGH,CRITICAL'
 
       - name: Log in to GitHub Container Registry (GHCR)
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push scanned images to GHCR
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          docker push "${BACKEND_IMAGE}:${{ steps.meta.outputs.tag }}"
-          docker push "${WEB_IMAGE}:${{ steps.meta.outputs.tag }}"
+          set -euo pipefail
+          docker push "${BACKEND_IMAGE}:${RELEASE_TAG}"
+          docker push "${WEB_IMAGE}:${RELEASE_TAG}"
 
   deploy:
     name: Deploy to Target Host & Smoke Test
     needs: build-scan-push
     if: ${{ github.event_name == 'push' || inputs.action == 'deploy' }}
     runs-on: ubuntu-latest
+    permissions:
+      packages: read
     environment: ${{ inputs.environment || 'staging' }}
     steps:
       - name: Verify target host secrets configured
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_PATH" ]; then
-            echo "DEPLOY_HOST / DEPLOY_USER / DEPLOY_PATH secrets are not configured for this environment." >&2
+          set +x
+          set -euo pipefail
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
+            echo "DEPLOY_HOST / DEPLOY_USER / DEPLOY_SSH_KEY / DEPLOY_PATH secrets are not configured for this environment." >&2
             exit 1
           fi
 
@@ -133,40 +150,52 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_ACTOR: ${{ github.actor }}
         run: |
+          set +x
+          set -euo pipefail
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
+          umask 077
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # Authenticate remote Docker daemon via stdin (token never interpolated into script or argv)
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" "docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin >/dev/null"
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s -- \
+            "$DEPLOY_PATH" "$TARGET_ENV" "$BACKEND_IMAGE" "$WEB_IMAGE" "$RELEASE_TAG" <<'EOF'
             set -euo pipefail
-            cd "${DEPLOY_PATH}"
-            PREV_TAG="\$(cat .current_release_tag 2>/dev/null || echo '')"
-            echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_ACTOR}" --password-stdin
-            export NOC_BACKEND_IMAGE="${BACKEND_IMAGE}"
-            export NOC_WEB_IMAGE="${WEB_IMAGE}"
-            export NOC_IMAGE_TAG="${RELEASE_TAG}"
+            DEPLOY_PATH="$1"
+            TARGET_ENV="$2"
+            NOC_BACKEND_IMAGE="$3"
+            NOC_WEB_IMAGE="$4"
+            RELEASE_TAG="$5"
+            export NOC_BACKEND_IMAGE NOC_WEB_IMAGE
+            export NOC_IMAGE_TAG="$RELEASE_TAG"
+            cd "$DEPLOY_PATH"
+            PREV_TAG="$(cat .current_release_tag 2>/dev/null || echo '')"
             ENV_FILE=".env.${TARGET_ENV}"
-            docker compose --env-file "\$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live pull
-            docker compose --env-file "\$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d --remove-orphans
+            docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live pull
+            docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d --remove-orphans
             OK=0
-            for i in \$(seq 1 20); do
+            for _ in $(seq 1 20); do
               if curl -fsSk https://localhost/health/ready | grep -q '"status":"NOMINAL"'; then
                 OK=1
                 break
               fi
               sleep 3
             done
-            if [ "\$OK" -ne 1 ]; then
-              echo "Post-deploy health check failed; rolling back to \${PREV_TAG:-none}" >&2
-              if [ -n "\$PREV_TAG" ]; then
-                export NOC_IMAGE_TAG="\$PREV_TAG"
-                docker compose --env-file "\$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d --remove-orphans
+            if [ "$OK" -ne 1 ]; then
+              echo "Post-deploy health check failed; rolling back to ${PREV_TAG:-none}" >&2
+              if [ -n "$PREV_TAG" ]; then
+                export NOC_IMAGE_TAG="$PREV_TAG"
+                docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d --remove-orphans
               fi
               exit 1
             fi
             curl -fsSk https://localhost/api/meta >/dev/null
-            echo "${RELEASE_TAG}" > .current_release_tag
+            printf '%s\n' "$RELEASE_TAG" > .current_release_tag
             echo "Deployed ${RELEASE_TAG} cleanly and verified /health/ready NOMINAL."
           EOF
 
@@ -174,6 +203,8 @@ jobs:
     name: Rollback to Previous Release Tag
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.action == 'rollback' }}
     runs-on: ubuntu-latest
+    permissions:
+      packages: read
     environment: ${{ inputs.environment }}
     steps:
       - name: Execute SSH rollback and verify readiness
@@ -187,28 +218,43 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_ACTOR: ${{ github.actor }}
         run: |
-          if ! echo "$ROLLBACK_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
-            echo "Invalid rollback tag: $ROLLBACK_TAG" >&2
+          set +x
+          set -euo pipefail
+          if ! printf '%s' "$ROLLBACK_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "Invalid rollback tag" >&2
             exit 1
           fi
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
+            echo "Target environment SSH secrets are not configured." >&2
+            exit 1
+          fi
+          trap 'rm -f ~/.ssh/deploy_key' EXIT
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
+          umask 077
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s <<EOF
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" "docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin >/dev/null"
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "${DEPLOY_USER}@${DEPLOY_HOST}" bash -s -- \
+            "$DEPLOY_PATH" "$TARGET_ENV" "$BACKEND_IMAGE" "$WEB_IMAGE" "$ROLLBACK_TAG" <<'EOF'
             set -euo pipefail
-            cd "${DEPLOY_PATH}"
-            echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_ACTOR}" --password-stdin
-            export NOC_BACKEND_IMAGE="${BACKEND_IMAGE}"
-            export NOC_WEB_IMAGE="${WEB_IMAGE}"
-            export NOC_IMAGE_TAG="${ROLLBACK_TAG}"
+            DEPLOY_PATH="$1"
+            TARGET_ENV="$2"
+            NOC_BACKEND_IMAGE="$3"
+            NOC_WEB_IMAGE="$4"
+            ROLLBACK_TAG="$5"
+            export NOC_BACKEND_IMAGE NOC_WEB_IMAGE
+            export NOC_IMAGE_TAG="$ROLLBACK_TAG"
+            cd "$DEPLOY_PATH"
             ENV_FILE=".env.${TARGET_ENV}"
-            docker compose --env-file "\$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live pull
-            docker compose --env-file "\$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d --remove-orphans
-            for i in \$(seq 1 20); do
+            docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live pull
+            docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.prod.yml --profile live up -d --remove-orphans
+            for _ in $(seq 1 20); do
               if curl -fsSk https://localhost/health/ready | grep -q '"status":"NOMINAL"'; then
-                echo "${ROLLBACK_TAG}" > .current_release_tag
+                printf '%s\n' "$ROLLBACK_TAG" > .current_release_tag
                 echo "Rollback to ${ROLLBACK_TAG} verified NOMINAL."
                 exit 0
               fi

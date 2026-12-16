@@ -10,15 +10,16 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   hygiene-and-secrets:
     name: Hygiene & Secret Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 2
 
@@ -37,7 +38,7 @@ jobs:
           fi
 
       - name: Secret scan (gitleaks on new commits)
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_SUMMARY: 'true'
@@ -45,6 +46,8 @@ jobs:
   backend:
     name: Backend Lint, Migrations, Tests & Audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     services:
       mysql:
         image: mysql:8.0
@@ -92,9 +95,9 @@ jobs:
       SNMP_SIM_PORT: '11161'
       SNMP_SIM_REQUIRED: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -208,10 +211,12 @@ jobs:
   frontend:
     name: Frontend Typecheck, Lint, Tests, Build & Audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -276,9 +281,11 @@ jobs:
   docker-and-trivy:
     name: Docker Build, Compose Check & Trivy Scan
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     needs: [hygiene-and-secrets, backend, frontend]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Validate Compose configurations
         env:
@@ -288,9 +295,12 @@ jobs:
           JWT_SECRET: ci-only-ephemeral-signing-key-at-least-48-bytes-long-0123456789
           APP_ENCRYPTION_KEY: k1:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
           LOG_ANON_SALT: ci-only-log-anonymization-salt-12345
+          GRAFANA_ADMIN_USER: ci-grafana-admin
+          GRAFANA_ADMIN_PASSWORD: ci-only-ephemeral-grafana-password
         run: |
           docker compose --profile demo config --quiet
           docker compose --profile test config --quiet
+          docker compose --profile demo --profile observability config --quiet
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile live config --quiet
 
       - name: Build backend image
@@ -300,7 +310,7 @@ jobs:
         run: docker build -t noc-web:ci -f frontend/Dockerfile .
 
       - name: Trivy scan — backend image (fixable HIGH/CRITICAL block)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           image-ref: noc-backend:ci
           format: table
@@ -309,7 +319,7 @@ jobs:
           severity: HIGH,CRITICAL
 
       - name: Trivy scan — web image (fixable HIGH/CRITICAL block)
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # 0.35.0
         with:
           image-ref: noc-web:ci
           format: table
