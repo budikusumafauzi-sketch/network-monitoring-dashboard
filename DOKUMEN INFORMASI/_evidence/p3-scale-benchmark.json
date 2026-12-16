@@ -1,0 +1,294 @@
+{
+  "generated_at": "2026-12-16T15:23:42.910Z",
+  "task": "T-304",
+  "adr": "ADR-21",
+  "scratch_database": "noc_p3_bench",
+  "total_benchmark_sec": 609.36,
+  "measured_dataset": {
+    "metric_rollups": {
+      "exact_rows": 5850480,
+      "composition": "500 devices x 7d 1m (5,040,000) + 5,000 interfaces x 2 metrics x 1h 1m (600,000) + 10 uplinks x 2 metrics x 7d remaining (200,400) + network 7d 1m (10,080)",
+      "load_and_index_sec": 384.81,
+      "data_mb": 620,
+      "index_mb": 757.41,
+      "total_mb": 1377.41,
+      "total_gb": 1.35,
+      "bytes_per_row_total": 246.9,
+      "bytes_per_row_data": 111.1,
+      "bytes_per_row_index": 135.7
+    },
+    "traffic_flows": {
+      "exact_rows": 1000000,
+      "composition": "1,000,000 NetFlow v5 records spanning 7 days across 500 exporters with all 6 production indexes (0011 + 0014)",
+      "load_and_index_sec": 93.07,
+      "data_mb": 148.7,
+      "index_mb": 167.38,
+      "total_mb": 316.08,
+      "total_gb": 0.31,
+      "bytes_per_row_total": 331.4,
+      "bytes_per_row_data": 155.9,
+      "bytes_per_row_index": 175.5
+    }
+  },
+  "queries": {
+    "rollup_device_7d_1m": {
+      "iterations": 30,
+      "rows_returned": 10080,
+      "min_ms": 31.4,
+      "p50_ms": 36.12,
+      "p95_ms": 268.77,
+      "p99_ms": 380.4,
+      "max_ms": 380.4,
+      "explain": [
+        {
+          "table": "MetricRollups",
+          "type": "range",
+          "key": "idx_metric_rollups_scope_res_bucket",
+          "rows": 18302,
+          "extra": "Using index condition; Using where"
+        }
+      ]
+    },
+    "rollup_device_24h_1m": {
+      "iterations": 40,
+      "rows_returned": 1441,
+      "min_ms": 5.73,
+      "p50_ms": 6.28,
+      "p95_ms": 9.18,
+      "p99_ms": 13.65,
+      "max_ms": 13.65,
+      "explain": [
+        {
+          "table": "MetricRollups",
+          "type": "range",
+          "key": "uq_metric_rollups_key",
+          "rows": 1441,
+          "extra": "Using index condition"
+        }
+      ]
+    },
+    "rollup_interface_7d_1m": {
+      "iterations": 30,
+      "rows_returned": 20160,
+      "min_ms": 75.37,
+      "p50_ms": 78.7,
+      "p95_ms": 94.09,
+      "p99_ms": 121.7,
+      "max_ms": 121.7,
+      "explain": [
+        {
+          "table": "MetricRollups",
+          "type": "range",
+          "key": "idx_metric_rollups_scope_res_bucket",
+          "rows": 37416,
+          "extra": "Using index condition; Using where"
+        }
+      ]
+    },
+    "rollup_interface_1h_1m": {
+      "iterations": 50,
+      "rows_returned": 120,
+      "min_ms": 1.15,
+      "p50_ms": 1.49,
+      "p95_ms": 2.13,
+      "p99_ms": 3.72,
+      "max_ms": 3.72,
+      "explain": [
+        {
+          "table": "MetricRollups",
+          "type": "range",
+          "key": "idx_metric_rollups_scope_res_bucket",
+          "rows": 120,
+          "extra": "Using index condition; Using where"
+        }
+      ]
+    },
+    "rollup_network_7d_1m": {
+      "iterations": 30,
+      "rows_returned": 10080,
+      "min_ms": 37.47,
+      "p50_ms": 40.28,
+      "p95_ms": 51.88,
+      "p99_ms": 55.23,
+      "max_ms": 55.23,
+      "explain": [
+        {
+          "table": "MetricRollups",
+          "type": "range",
+          "key": "idx_metric_rollups_scope_res_bucket",
+          "rows": 18938,
+          "extra": "Using index condition; Using where"
+        }
+      ]
+    },
+    "rollup_fleet_500dev_24h_agg": {
+      "iterations": 10,
+      "rows_returned": 500,
+      "min_ms": 4261.55,
+      "p50_ms": 4397.44,
+      "p95_ms": 5366.83,
+      "p99_ms": 5366.83,
+      "max_ms": 5366.83,
+      "explain": [
+        {
+          "table": "MetricRollups",
+          "type": "ref",
+          "key": "uq_metric_rollups_key",
+          "rows": 2835118,
+          "extra": "Using index condition"
+        }
+      ]
+    },
+    "flows_recent_50": {
+      "iterations": 40,
+      "rows_returned": 50,
+      "min_ms": 0.75,
+      "p50_ms": 0.98,
+      "p95_ms": 1.53,
+      "p99_ms": 3.44,
+      "max_ms": 3.44,
+      "explain": [
+        {
+          "table": "TrafficFlows",
+          "type": "range",
+          "key": "idx_traffic_flows_received_at",
+          "rows": 5955,
+          "extra": "Using index condition; Backward index scan; Using MRR"
+        }
+      ]
+    },
+    "flows_top_talkers_1h": {
+      "iterations": 25,
+      "rows_returned": 10,
+      "min_ms": 12.02,
+      "p50_ms": 13.06,
+      "p95_ms": 15.82,
+      "p99_ms": 16.75,
+      "max_ms": 16.75,
+      "explain": [
+        {
+          "table": "TrafficFlows",
+          "type": "range",
+          "key": "idx_traffic_flows_received_at",
+          "rows": 5955,
+          "extra": "Using index condition; Using MRR; Using temporary; Using filesort"
+        }
+      ]
+    },
+    "flows_top_talkers_24h": {
+      "iterations": 10,
+      "rows_returned": 10,
+      "min_ms": 894.14,
+      "p50_ms": 938.06,
+      "p95_ms": 1043.27,
+      "p99_ms": 1043.27,
+      "max_ms": 1043.27,
+      "explain": [
+        {
+          "table": "TrafficFlows",
+          "type": "ALL",
+          "key": null,
+          "rows": 987316,
+          "extra": "Using where; Using temporary; Using filesort"
+        }
+      ]
+    },
+    "flows_top_talkers_7d_full": {
+      "iterations": 5,
+      "rows_returned": 10,
+      "min_ms": 6081.8,
+      "p50_ms": 6165.39,
+      "p95_ms": 6204.77,
+      "p99_ms": 6204.77,
+      "max_ms": 6204.77,
+      "explain": [
+        {
+          "table": "TrafficFlows",
+          "type": "ALL",
+          "key": null,
+          "rows": 987316,
+          "extra": "Using where; Using temporary; Using filesort"
+        }
+      ]
+    }
+  },
+  "storage_projections": {
+    "rollups_full_500dev_5000if_1m": {
+      "rows_7d": 110880000,
+      "storage_7d_gb": 25.49,
+      "rows_30d": 475200000,
+      "monthly_growth_gb": 109.26,
+      "exceeds_100gb_month_trigger": true
+    },
+    "rollups_adr17_500dev_100fast1m_4900normal5m": {
+      "rows_7d": 31852800,
+      "storage_7d_gb": 7.32,
+      "rows_30d": 136512000,
+      "monthly_growth_gb": 31.39,
+      "exceeds_100gb_month_trigger": false
+    },
+    "rollups_initial_200dev_1000if_adr17": {
+      "rows_30d": 38016000,
+      "monthly_growth_gb": 8.74,
+      "exceeds_100gb_month_trigger": false
+    },
+    "traffic_flows_by_sustained_rate": [
+      {
+        "label": "sampled_100_flows_s",
+        "rate_per_sec": 100,
+        "rows_7d": 60480000,
+        "storage_7d_gb": 18.67,
+        "monthly_growth_gb": 80.01
+      },
+      {
+        "label": "sampled_500_flows_s",
+        "rate_per_sec": 500,
+        "rows_7d": 302400000,
+        "storage_7d_gb": 93.34,
+        "monthly_growth_gb": 400.04
+      },
+      {
+        "label": "moderate_1000_flows_s",
+        "rate_per_sec": 1000,
+        "rows_7d": 604800000,
+        "storage_7d_gb": 186.68,
+        "monthly_growth_gb": 800.07
+      },
+      {
+        "label": "measured_tfix11_4990_flows_s",
+        "rate_per_sec": 4990,
+        "rows_7d": 3017952000,
+        "storage_7d_gb": 931.55,
+        "monthly_growth_gb": 3992.36
+      },
+      {
+        "label": "arch15_trigger_20000_flows_s",
+        "rate_per_sec": 20000,
+        "rows_7d": 12096000000,
+        "storage_7d_gb": 3733.67,
+        "monthly_growth_gb": 16001.46
+      }
+    ]
+  },
+  "arch15_trigger_evaluation": {
+    "victoriametrics": {
+      "query_p95_trigger_ms": 500,
+      "measured_single_device_7d_1m_p95_ms": 268.77,
+      "measured_single_interface_7d_1m_p95_ms": 94.09,
+      "measured_fleet_500dev_24h_agg_p95_ms": 5366.83,
+      "storage_trigger_gb_per_month": 100,
+      "adr17_500dev_5000if_monthly_gb": 31.39,
+      "naive_500dev_5000if_all1m_monthly_gb": 109.26,
+      "decision": "NOT_NOW_WITH_EXACT_CROSSOVER_TRIGGER"
+    },
+    "clickhouse": {
+      "ingest_trigger_flows_per_sec": 20000,
+      "measured_tfix11_end_to_end_flows_per_sec": 4990,
+      "measured_1m_row_recent_50_p95_ms": 1.53,
+      "measured_1m_row_top_talkers_1h_p95_ms": 15.82,
+      "measured_1m_row_top_talkers_24h_p95_ms": 1043.27,
+      "measured_1m_row_top_talkers_7d_p95_ms": 6204.77,
+      "decision": "NOT_NOW_ENFORCE_SAMPLING_ADOPT_ABOVE_TRIGGER"
+    }
+  }
+}
