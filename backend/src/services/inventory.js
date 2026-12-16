@@ -255,16 +255,24 @@ function buildDeviceOrder(models, sortKey, orderDir) {
   }
 }
 
+/** @type {WeakMap<object, Promise<any>>} */
+const inFlightChipCounts = new WeakMap();
+
 /**
  * Single grouped query for device chip/status counters (counts firewalls under `servers`, OQ-03).
+ * Coalesces strictly simultaneous in-flight reads per Sequelize instance (zero stale TTL, T-fix-11).
  */
 async function fetchDeviceChipCounts(models) {
-  const hasAlertModel = Boolean(models.Alert);
-  const critSql = hasAlertModel
-    ? `(SELECT COUNT(DISTINCT a.device_id) FROM \`Alerts\` a WHERE a.status IN ('open','acknowledged') AND a.severity = 'critical')`
-    : '0';
+  const existing = inFlightChipCounts.get(models);
+  if (existing) return existing;
 
-  const [rows] = await models.sequelize.query(`
+  const task = (async () => {
+    const hasAlertModel = Boolean(models.Alert);
+    const critSql = hasAlertModel
+      ? `(SELECT COUNT(DISTINCT a.device_id) FROM \`Alerts\` a WHERE a.status IN ('open','acknowledged') AND a.severity = 'critical')`
+      : '0';
+
+    const [rows] = await models.sequelize.query(`
     SELECT
       COUNT(*) AS total,
       SUM(CASE WHEN d.is_monitored = 1 THEN 1 ELSE 0 END) AS monitored,
@@ -283,23 +291,29 @@ async function fetchDeviceChipCounts(models) {
     LEFT JOIN \`DeviceStates\` s ON s.device_id = d.id
   `);
 
-  const r = /** @type {any} */ (Array.isArray(rows) && rows[0] ? rows[0] : {});
-  return {
-    all: Number(r.total || 0),
-    total: Number(r.total || 0),
-    monitored: Number(r.monitored || 0),
-    key_devices: Number(r.key_devices || 0),
-    routers: Number(r.routers || 0),
-    switches: Number(r.switches || 0),
-    servers: Number(r.servers || 0),
-    firewalls: Number(r.firewalls || 0),
-    access_points: Number(r.access_points || 0),
-    up: Number(r.up || 0),
-    down: Number(r.down || 0),
-    warning: Number(r.warning || 0),
-    unknown: Number(r.unknown_count || 0),
-    critical: Number(r.critical_devices || 0),
-  };
+    const r = /** @type {any} */ (Array.isArray(rows) && rows[0] ? rows[0] : {});
+    return {
+      all: Number(r.total || 0),
+      total: Number(r.total || 0),
+      monitored: Number(r.monitored || 0),
+      key_devices: Number(r.key_devices || 0),
+      routers: Number(r.routers || 0),
+      switches: Number(r.switches || 0),
+      servers: Number(r.servers || 0),
+      firewalls: Number(r.firewalls || 0),
+      access_points: Number(r.access_points || 0),
+      up: Number(r.up || 0),
+      down: Number(r.down || 0),
+      warning: Number(r.warning || 0),
+      unknown: Number(r.unknown_count || 0),
+      critical: Number(r.critical_devices || 0),
+    };
+  })().finally(() => {
+    if (inFlightChipCounts.get(models) === task) inFlightChipCounts.delete(models);
+  });
+
+  inFlightChipCounts.set(models, task);
+  return task;
 }
 
 /**
@@ -425,21 +439,34 @@ async function listDevices({ models, env }, filters = {}) {
     },
   ];
 
-  // Queries 1-3 in parallel: count + page rows (single JOIN query, no N+1) + grouped chip counters
-  const [{ rows, count }, chips] = await Promise.all([
-    models.Device.findAndCountAll({
-      where,
-      include,
-      order: buildDeviceOrder(models, filters.sort, filters.order),
-      limit,
-      offset,
-      subQuery: false,
-      distinct: true,
-      raw: true,
-      nest: true,
-    }),
-    fetchDeviceChipCounts(models),
-  ]);
+  // Avoid redundant COUNT(*) when unfiltered because fetchDeviceChipCounts already computes exact total (T-fix-11)
+  const hasFilter = Reflect.ownKeys(where).length > 0 || Reflect.ownKeys(stateWhere).length > 0 || requireState;
+  const queryOpts = {
+    where,
+    include,
+    order: buildDeviceOrder(models, filters.sort, filters.order),
+    limit,
+    offset,
+    subQuery: false,
+    raw: true,
+    nest: true,
+  };
+
+  let rows;
+  let count;
+  let chips;
+  if (!hasFilter) {
+    [rows, chips] = await Promise.all([models.Device.findAll(queryOpts), fetchDeviceChipCounts(models)]);
+    count = chips.total;
+  } else {
+    let res;
+    [res, chips] = await Promise.all([
+      models.Device.findAndCountAll({ ...queryOpts, distinct: true }),
+      fetchDeviceChipCounts(models),
+    ]);
+    rows = res.rows;
+    count = res.count;
+  }
 
   return {
     meta: {

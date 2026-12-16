@@ -203,9 +203,9 @@ class PerSourceRateLimiter {
  */
 async function startSyslogServer(opts) {
   const host = opts.host || '0.0.0.0';
-  const maxQueue = Math.max(10, Number(opts.maxQueue) || 20000);
+  const maxQueue = Math.max(10, Number(opts.maxQueue) || 50000);
   const batchSize = Math.max(1, Math.min(2000, Number(opts.batchSize) || 500));
-  const flushMs = Math.max(20, Number(opts.flushMs) || 200);
+  const flushMs = Math.max(20, Number(opts.flushMs) || 100);
   const limiter = new PerSourceRateLimiter(opts.maxPerSourcePerSec || 500);
 
   /** @type {Array<{ raw: string, source_ip: string, received_at: number, transport: 'udp'|'tcp' }>} */
@@ -250,6 +250,11 @@ async function startSyslogServer(opts) {
     bumpRate(nowMs);
     counters.acceptedTotal += 1;
     queue.push({ raw, source_ip: ip, received_at: nowMs, transport });
+    if (queue.length >= batchSize && !flushing) {
+      setImmediate(() => {
+        flushOnce().catch(() => {});
+      });
+    }
     return true;
   };
 
@@ -266,6 +271,11 @@ async function startSyslogServer(opts) {
     udpSock.once('error', reject);
     udpSock.bind(opts.udpPort ?? 5514, host, () => {
       udpSock.removeListener('error', reject);
+      try {
+        udpSock.setRecvBufferSize(4 * 1024 * 1024);
+      } catch (_err) {
+        // OS rmem_max may cap buffer size; continue with OS default
+      }
       resolve();
     });
   });
@@ -331,9 +341,13 @@ async function startSyslogServer(opts) {
     if (flushing || queue.length === 0) return;
     flushing = true;
     try {
-      const batch = queue.splice(0, batchSize);
-      await opts.onBatch(batch);
-      counters.flushedTotal += batch.length;
+      let drained = 0;
+      while (queue.length > 0 && drained < 20) {
+        const batch = queue.splice(0, batchSize);
+        await opts.onBatch(batch);
+        counters.flushedTotal += batch.length;
+        drained += 1;
+      }
     } catch (err) {
       counters.flushErrors += 1;
       if (opts.onError) opts.onError(err instanceof Error ? err : new Error(String(err)));
@@ -537,63 +551,97 @@ async function ingestSyslogBatch(ctx) {
     });
   }
 
-  for (const row of grouped.values()) {
-    // Upsert via unique `dedup_hash` so cross-batch & multi-worker duplicates within 60s bucket collapse atomically!
-    const isoOcc = row.occurred_at.toISOString();
-    const isoIng = row.ingested_at.toISOString();
-    const occStr = `${isoOcc.slice(0, 10)} ${isoOcc.slice(11, 23)}`;
-    const ingStr = `${isoIng.slice(0, 10)} ${isoIng.slice(11, 23)}`;
+  // R-DB-06: sort rows deterministically by dedup_hash so concurrent workers acquire InnoDB unique-index
+  // locks in identical order, plus READ COMMITTED retry on transient ER_LOCK_DEADLOCK / lock timeout.
+  const rowsToWrite = Array.from(grouped.values()).sort((a, b) => Buffer.compare(a.dedup_hash, b.dedup_hash));
+  for (let i = 0; i < rowsToWrite.length; i += 200) {
+    const chunk = rowsToWrite.slice(i, i + 200);
+    const ph = chunk.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+    const replacements = [];
+    for (const row of chunk) {
+      const isoOcc = row.occurred_at.toISOString();
+      const isoIng = row.ingested_at.toISOString();
+      const occStr = `${isoOcc.slice(0, 10)} ${isoOcc.slice(11, 23)}`;
+      const ingStr = `${isoIng.slice(0, 10)} ${isoIng.slice(11, 23)}`;
+      replacements.push(
+        row.device_id,
+        row.source_type,
+        row.severity,
+        row.syslog_facility,
+        row.syslog_severity,
+        row.hostname,
+        row.source_ip,
+        row.app_name,
+        row.event_class,
+        row.message,
+        JSON.stringify(row.raw_payload),
+        row.occurrence_count,
+        occStr,
+        ingStr,
+        row.dedup_hash,
+        row.data_source
+      );
+    }
 
-    const [insertId, affected] = await sequelize.query(
-      `INSERT INTO EventLogs
-        (device_id, source_type, severity, syslog_facility, syslog_severity, hostname, source_ip, app_name,
-         event_class, message, raw_payload, occurrence_count, occurred_at, ingested_at, dedup_hash, data_source)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-        occurrence_count = occurrence_count + VALUES(occurrence_count),
-        ingested_at = VALUES(ingested_at)`,
-      {
-        replacements: [
-          row.device_id,
-          row.source_type,
-          row.severity,
-          row.syslog_facility,
-          row.syslog_severity,
-          row.hostname,
-          row.source_ip,
-          row.app_name,
-          row.event_class,
-          row.message,
-          JSON.stringify(row.raw_payload),
-          row.occurrence_count,
-          occStr,
-          ingStr,
-          row.dedup_hash,
-          row.data_source,
-        ],
-        type: QueryTypes.INSERT,
+    // Multi-row bulk upsert via unique `dedup_hash` (T-fix-11: cuts SQL round-trips up to 200x).
+    // MySQL ON DUPLICATE KEY UPDATE reports affectedRows = freshInserts + 2 * updatedDuplicates.
+    let firstInsertId = 0;
+    let affected = 0;
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      try {
+        [firstInsertId, affected] = await sequelize.transaction(
+          { isolationLevel: 'READ COMMITTED' },
+          async (transaction) =>
+            sequelize.query(
+              `INSERT INTO EventLogs
+                (device_id, source_type, severity, syslog_facility, syslog_severity, hostname, source_ip, app_name,
+                 event_class, message, raw_payload, occurrence_count, occurred_at, ingested_at, dedup_hash, data_source)
+               VALUES ${ph}
+               ON DUPLICATE KEY UPDATE
+                occurrence_count = occurrence_count + VALUES(occurrence_count),
+                ingested_at = VALUES(ingested_at)`,
+              {
+                replacements,
+                type: QueryTypes.INSERT,
+                transaction,
+              }
+            )
+        );
+        break;
+      } catch (err) {
+        const code = err?.original?.code || err?.parent?.code || err?.code || '';
+        const isDeadlock = code === 'ER_LOCK_DEADLOCK' || code === 'ER_LOCK_WAIT_TIMEOUT';
+        if (!isDeadlock || attempt >= 4) throw err;
+        await new Promise((r) => setTimeout(r, 15 * attempt + Math.floor(Math.random() * 25)));
       }
-    );
+    }
 
-    // MySQL ON DUPLICATE KEY UPDATE reports affectedRows=1 for fresh insert, 2 for update
-    if (Number(affected) === 2) {
-      collapsed += 1;
-    } else {
-      inserted += 1;
-      createdForRealtime.push({
-        id: Number(insertId),
-        code: `EVT-${insertId}`,
-        device_id: row.device_id,
-        device_name: row.device_name,
-        source_type: row.source_type,
-        severity: row.severity,
-        event_class: row.event_class,
-        hostname: row.hostname,
-        app_name: row.app_name,
-        message: row.message,
-        occurrence_count: row.occurrence_count,
-        occurred_at: row.occurred_at.toISOString(),
-      });
+    const affectedNum = Number(affected) || 0;
+    const chunkDupes = Math.max(0, Math.min(chunk.length, affectedNum - chunk.length));
+    const chunkInserted = Math.max(0, chunk.length - chunkDupes);
+    collapsed += chunkDupes;
+    inserted += chunkInserted;
+
+    if (chunkInserted > 0 && createdForRealtime.length < 25) {
+      let nextId = Number(firstInsertId) || 0;
+      for (const row of chunk) {
+        if (createdForRealtime.length >= 25) break;
+        createdForRealtime.push({
+          id: nextId,
+          code: `EVT-${nextId}`,
+          device_id: row.device_id,
+          device_name: row.device_name,
+          source_type: row.source_type,
+          severity: row.severity,
+          event_class: row.event_class,
+          hostname: row.hostname,
+          app_name: row.app_name,
+          message: row.message,
+          occurrence_count: row.occurrence_count,
+          occurred_at: row.occurred_at.toISOString(),
+        });
+        nextId += 1;
+      }
     }
   }
 

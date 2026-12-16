@@ -72,14 +72,16 @@ async function startCollector() {
 
   const syslogUdpPort = Number(env.SYSLOG_UDP_PORT || process.env.SYSLOG_UDP_PORT || 5514);
   const syslogTcpPort = process.env.SYSLOG_TCP_PORT ? Number(process.env.SYSLOG_TCP_PORT) : null;
-  const maxQueue = Number(process.env.SYSLOG_MAX_QUEUE || 20000);
+  const maxQueue = Number(process.env.SYSLOG_MAX_QUEUE || 50000);
 
   const syslogServer = await startSyslogServer({
     udpPort: syslogUdpPort,
     tcpPort: syslogTcpPort,
     host: process.env.SYSLOG_BIND_HOST || '0.0.0.0',
     maxQueue,
-    maxPerSourcePerSec: Number(process.env.SYSLOG_MAX_PER_SOURCE_PER_SEC || 500),
+    batchSize: Number(process.env.SYSLOG_BATCH_SIZE || 500),
+    flushMs: Number(process.env.SYSLOG_FLUSH_MS || 100),
+    maxPerSourcePerSec: Number(process.env.SYSLOG_MAX_PER_SOURCE_PER_SEC || 5000),
     isKnownSource: (ip) => knownIps.has(ip),
     onBatch: async (batch) => {
       recordIngest('syslog', 'ok', Array.isArray(batch) ? batch.length : 1);
@@ -93,8 +95,10 @@ async function startCollector() {
     ipfixPort: Number(process.env.IPFIX_UDP_PORT || 4739),
     sflowPort: Number(process.env.SFLOW_UDP_PORT || 6343),
     host: process.env.FLOW_BIND_HOST || '0.0.0.0',
-    maxQueue: Number(process.env.FLOW_MAX_QUEUE || 20000),
-    maxFlowsPerExporterPerSec: Number(process.env.FLOW_MAX_PER_EXPORTER_PER_SEC || 5000),
+    maxQueue: Number(process.env.FLOW_MAX_QUEUE || 50000),
+    batchSize: Number(process.env.FLOW_BATCH_SIZE || 500),
+    flushMs: Number(process.env.FLOW_FLUSH_MS || 100),
+    maxFlowsPerExporterPerSec: Number(process.env.FLOW_MAX_PER_EXPORTER_PER_SEC || 10000),
     isKnownExporter: (ip) => knownIps.has(ip),
     onBatch: async (batch) => {
       recordIngest('netflow', 'ok', Array.isArray(batch) ? batch.length : 1);

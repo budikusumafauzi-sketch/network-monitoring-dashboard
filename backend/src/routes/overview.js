@@ -456,6 +456,10 @@ function createOverviewRouters(deps) {
   const overviewRouter = express.Router();
   overviewRouter.use(deps.authenticate, authLim);
 
+  // Single-flight coalescing prevents cache-expiry thundering herds under high concurrency (T-fix-11)
+  /** @type {Map<string, Promise<any>>} */
+  const inFlightOverview = new Map();
+
   overviewRouter.get(
     '/',
     authorize('view'),
@@ -465,7 +469,8 @@ function createOverviewRouters(deps) {
       try {
         const range = typeof req.query.range === 'string' ? req.query.range : '1h';
         const cacheKey = modeKey(env.DATA_MODE, 'cache', 'overview', range);
-        if (redis && req.query.nocache !== '1') {
+        const bypassCache = req.query.nocache === '1';
+        if (redis && !bypassCache) {
           try {
             const hit = await redis.get(cacheKey);
             if (hit) {
@@ -476,17 +481,28 @@ function createOverviewRouters(deps) {
             // Fall through to DB when Redis unavailable (R-REL-14)
           }
         }
-        const payload = await buildOverviewPayload({
-          sequelize: models.sequelize,
-          models,
-          redis,
-          env,
-          range,
-        });
-        if (redis) {
+        let promise = !bypassCache ? inFlightOverview.get(cacheKey) : undefined;
+        let leader = false;
+        if (!promise) {
+          leader = true;
+          promise = buildOverviewPayload({
+            sequelize: models.sequelize,
+            models,
+            redis,
+            env,
+            range,
+          }).finally(() => {
+            if (!bypassCache && inFlightOverview.get(cacheKey) === promise) {
+              inFlightOverview.delete(cacheKey);
+            }
+          });
+          if (!bypassCache) inFlightOverview.set(cacheKey, promise);
+        }
+        const payload = await promise;
+        if (leader && redis) {
           redis.set(cacheKey, JSON.stringify(payload), 'EX', 3).catch(() => {});
         }
-        res.setHeader('X-Cache', 'MISS');
+        res.setHeader('X-Cache', leader ? 'MISS' : 'COALESCED');
         return res.json(payload);
       } catch (err) {
         return next(err);

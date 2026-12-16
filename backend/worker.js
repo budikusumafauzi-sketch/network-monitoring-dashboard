@@ -34,7 +34,7 @@ const {
 const { handleDeviceStatusTransition, sweepSlaEscalations } = require('./src/services/alerts');
 const { runRollupCycle } = require('./src/services/aggregation');
 const { DEFAULT_DEMO_SEED, mulberry32 } = require('./src/utils/prng');
-const { ingestSyslogBatch } = require('./src/collectors/syslog');
+const { ingestSyslogBatch, loadKnownDeviceIpMap, readLogSettings } = require('./src/collectors/syslog');
 const { ingestFlowBatch } = require('./src/collectors/decoders');
 const { runTopologyDiscovery } = require('./src/services/topology');
 const {
@@ -410,11 +410,34 @@ async function startWorker() {
     );
     workers.push(aggregateWorker);
 
+    // Short-lived cached allowlist + log settings so ingest workers avoid redundant SELECTs per batch (T-fix-11)
+    let cachedIpMap = null;
+    let cachedIpMapAt = 0;
+    let cachedLogSettings = null;
+    let cachedLogSettingsAt = 0;
+    const getCachedIpMap = async () => {
+      const nowMs = Date.now();
+      if (!cachedIpMap || nowMs - cachedIpMapAt > 15000) {
+        cachedIpMap = await loadKnownDeviceIpMap(models);
+        cachedIpMapAt = nowMs;
+      }
+      return cachedIpMap;
+    };
+    const getCachedLogSettings = async () => {
+      const nowMs = Date.now();
+      if (!cachedLogSettings || nowMs - cachedLogSettingsAt > 15000) {
+        cachedLogSettings = await readLogSettings(models);
+        cachedLogSettingsAt = nowMs;
+      }
+      return cachedLogSettings;
+    };
+
     const ingestEventsWorker = createWorker(
       'ingest-events',
       async (job) => {
         if (job.name === 'syslog-batch' && Array.isArray(job.data?.batch)) {
-          return ingestSyslogBatch({ sequelize, models, redis: stateRedis, env, batch: job.data.batch });
+          const [deviceByIp, settings] = await Promise.all([getCachedIpMap(), getCachedLogSettings()]);
+          return ingestSyslogBatch({ sequelize, models, redis: stateRedis, env, batch: job.data.batch, deviceByIp, settings });
         }
         return { skipped: true };
       },
@@ -426,7 +449,8 @@ async function startWorker() {
       'ingest-flows',
       async (job) => {
         if (job.name === 'flow-batch' && Array.isArray(job.data?.batch)) {
-          return ingestFlowBatch({ sequelize, models, batch: job.data.batch });
+          const deviceByIp = await getCachedIpMap();
+          return ingestFlowBatch({ sequelize, models, batch: job.data.batch, deviceByIp });
         }
         return { skipped: true };
       },

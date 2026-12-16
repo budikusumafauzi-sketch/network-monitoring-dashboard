@@ -131,7 +131,7 @@ describe('T-204 SQL EXPLAIN tuning, index coverage, fragmentation check, and N+1
     };
 
     const endpoints = [
-      { path: '/api/v1/overview?range=1h', maxQueries: 28 },
+      { path: '/api/v1/overview?range=1h', maxQueries: 30 }, // <=28 overview + optional cold perm/user lookup; 0 cached
       { path: '/api/v1/devices?limit=50', maxQueries: 5 },
       { path: '/api/v1/devices/summary', maxQueries: 18 },
       { path: '/api/v1/topology', maxQueries: 10 },

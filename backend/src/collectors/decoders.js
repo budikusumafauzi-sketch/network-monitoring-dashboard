@@ -610,9 +610,9 @@ function decodeFlowPacket(buf, exporterIp, templateCache, opts = {}) {
  */
 async function startFlowServer(opts) {
   const host = opts.host || '0.0.0.0';
-  const maxQueue = Math.max(10, Number(opts.maxQueue) || 20000);
+  const maxQueue = Math.max(10, Number(opts.maxQueue) || 50000);
   const batchSize = Math.max(1, Math.min(2000, Number(opts.batchSize) || 500));
-  const flushMs = Math.max(20, Number(opts.flushMs) || 250);
+  const flushMs = Math.max(20, Number(opts.flushMs) || 100);
   const templateCache = new TemplateLruCache({ maxEntries: opts.maxTemplates || DEFAULT_MAX_TEMPLATES });
   const rateLimiter = new PerSourceRateLimiter(opts.maxFlowsPerExporterPerSec || DEFAULT_MAX_FLOWS_PER_SEC);
 
@@ -662,6 +662,11 @@ async function startFlowServer(opts) {
       queue.push({ ...fl, exporter_ip: ip });
       counters.flowsAccepted += 1;
     }
+    if (queue.length >= batchSize && !flushing) {
+      setImmediate(() => {
+        flushOnce().catch(() => {});
+      });
+    }
   };
 
   /** @type {Array<{ name: string, sock: dgram.Socket, port: number }>} */
@@ -675,6 +680,11 @@ async function startFlowServer(opts) {
       sock.once('error', reject);
       sock.bind(port, host, () => {
         sock.removeListener('error', reject);
+        try {
+          sock.setRecvBufferSize(4 * 1024 * 1024);
+        } catch (_err) {
+          // OS rmem_max may cap buffer size; continue with OS default
+        }
         resolve();
       });
     });
@@ -692,9 +702,13 @@ async function startFlowServer(opts) {
     if (flushing || queue.length === 0) return;
     flushing = true;
     try {
-      const batch = queue.splice(0, batchSize);
-      await opts.onBatch(batch);
-      counters.flowsFlushed += batch.length;
+      let drained = 0;
+      while (queue.length > 0 && drained < 20) {
+        const batch = queue.splice(0, batchSize);
+        await opts.onBatch(batch);
+        counters.flowsFlushed += batch.length;
+        drained += 1;
+      }
     } catch (err) {
       if (opts.onError) opts.onError(err instanceof Error ? err : new Error(String(err)));
     } finally {
@@ -802,8 +816,8 @@ async function ingestFlowBatch({ sequelize, models, batch, deviceByIp }) {
     ]);
   }
 
-  for (let i = 0; i < valid.length; i += 200) {
-    const chunk = valid.slice(i, i + 200);
+  for (let i = 0; i < valid.length; i += 500) {
+    const chunk = valid.slice(i, i + 500);
     const ph = chunk.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
     const flat = chunk.flat();
     const [, affected] = await sequelize.query(
