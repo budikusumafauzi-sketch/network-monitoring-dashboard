@@ -14,6 +14,7 @@ const { createLogger, createHttpLogger } = require('../../src/utils/logger');
 const {
   buildHelmet,
   buildCors,
+  requestTimeout,
   checkJsonDepth,
   makeLimiter,
   idempotency,
@@ -22,6 +23,18 @@ const {
   onRateLimitRedisDegraded,
 } = require('../../src/middleware/security');
 const { errorHandler, notFoundHandler } = require('../../src/middleware/errorHandler');
+const {
+  invalidateUserPermCache,
+  loadAuthUser,
+  verifyAndLoadUser,
+  authorize,
+} = require('../../src/middleware/auth');
+const {
+  hasPermission,
+  getRolePermissions,
+  canJoinRoom,
+} = require('../../src/config/permissions');
+const { ZodError, z } = require('zod');
 const authService = require('../../src/services/auth');
 const { assertSafeWebhookUrl } = require('../../src/services/notifier');
 const { csvCell } = require('../../src/utils/metrics');
@@ -439,6 +452,294 @@ describe('integration: HTTP security stack (T-012, R-SEC-12/13/15/25, D-08, D-18
       expect(nginxConf).toContain('Referrer-Policy "strict-origin-when-cross-origin"');
       expect(nginxConf).toContain('Permissions-Policy');
       expect(nginxConf).toContain('location = /metrics');
+    } finally {
+      await closeSequelize();
+    }
+  });
+
+  test('T-fix-15: covers security-critical error paths in permissions, auth middleware, security middleware, errorHandler, and auth service/controller', async () => {
+    // 1. config/permissions.js full branch matrix
+    expect(hasPermission(null, 'view')).toBe(false);
+    expect(hasPermission('admin', 'unknown:perm')).toBe(false);
+    expect(hasPermission('triage', 'alerts:ack')).toBe(true);
+    expect(hasPermission('user', 'alerts:ack')).toBe(false);
+    expect(getRolePermissions('admin')).toContain('users:write');
+    expect(getRolePermissions('user')).toEqual(['view', 'alert_rules:read']);
+    expect(getRolePermissions('invalid_role')).toEqual([]);
+    expect(canJoinRoom('user', /** @type {any} */ (123))).toBe(false);
+    expect(canJoinRoom('user', 'page:overview')).toBe(true);
+    expect(canJoinRoom('user', 'device:42')).toBe(true);
+    expect(canJoinRoom('user', 'device:0')).toBe(false);
+    expect(canJoinRoom('user', 'unknown:room')).toBe(false);
+
+    // 2. middleware/security.js error paths: throwing listener, requestTimeout 504, array JSON depth, runtime Redis error, idempotency edge cases
+    resetRateLimitDegradedStats();
+    const unsubThrow = onRateLimitRedisDegraded(() => {
+      throw new Error('listener boom');
+    });
+    const fakeThrowingRedis = {
+      status: 'ready',
+      call: async () => {
+        throw new Error('ECONNRESET');
+      },
+      get: async () => {
+        throw new Error('ECONNRESET');
+      },
+      set: async () => {
+        throw new Error('ECONNRESET');
+      },
+      del: async () => {
+        throw new Error('ECONNRESET');
+      },
+    };
+    const secApp = express();
+    secApp.use(express.json());
+    secApp.use(checkJsonDepth(4));
+    secApp.get('/slow', requestTimeout(25), (_req, res) => {
+      setTimeout(() => {
+        if (!res.headersSent) res.json({ late: true });
+      }, 80);
+    });
+    secApp.post('/deep', (_req, res) => res.json({ ok: true }));
+    secApp.get(
+      '/rl-err-read',
+      makeLimiter(/** @type {any} */ (fakeThrowingRedis), 'demo', { name: `err-r-${prefixSuffix}`, windowMs: 60000, limit: 10, allowReadDegrade: true }),
+      (_req, res) => res.json({ ok: true })
+    );
+    secApp.post(
+      '/rl-err-write',
+      makeLimiter(/** @type {any} */ (fakeThrowingRedis), 'demo', { name: `err-w-${prefixSuffix}`, windowMs: 60000, limit: 10, allowReadDegrade: true }),
+      (_req, res) => res.json({ ok: true })
+    );
+    secApp.post(
+      '/idem-down',
+      idempotency(/** @type {any} */ ({ status: 'end' }), 'demo', { scope: 'down' }),
+      (_req, res) => res.json({ ok: true })
+    );
+    secApp.post(
+      '/idem-throw',
+      idempotency(/** @type {any} */ (fakeThrowingRedis), 'demo', { scope: 'throw' }),
+      (_req, res) => res.status(422).json({ ok: false })
+    );
+    secApp.post(
+      '/idem-live',
+      idempotency(redis, 'demo', { scope: `live-${prefixSuffix}` }),
+      (_req, res) => res.status(201).json({ created: true })
+    );
+    secApp.use(errorHandler);
+
+    const slowRes = await request(secApp).get('/slow');
+    expect(slowRes.status).toBe(504);
+    expect(slowRes.body.code).toBe('REQUEST_TIMEOUT');
+
+    const deepArr = await request(secApp).post('/deep').send([[[[[[1]]]]]]);
+    expect(deepArr.status).toBe(400);
+
+    const rlReadErr = await request(secApp).get('/rl-err-read');
+    expect(rlReadErr.status).toBe(200);
+    expect(getRateLimitDegradedStats().total).toBeGreaterThanOrEqual(1);
+    unsubThrow();
+
+    const rlWriteErr = await request(secApp).post('/rl-err-write').send({});
+    expect(rlWriteErr.status).toBe(503);
+
+    const idemBadKey = await request(secApp).post('/idem-live').set('Idempotency-Key', 'bad!').send({});
+    expect(idemBadKey.status).toBe(400);
+    const idemDown = await request(secApp).post('/idem-down').set('Idempotency-Key', 'valid-key-123456').send({});
+    expect(idemDown.status).toBe(503);
+    const idemThrowNon2xx = await request(secApp).post('/idem-throw').set('Idempotency-Key', 'valid-key-123456').send({});
+    expect(idemThrowNon2xx.status).toBe(422);
+    const idemFirst = await request(secApp).post('/idem-live').set('Idempotency-Key', 'replay-key-987654').send({});
+    expect(idemFirst.status).toBe(201);
+    const idemReplay = await request(secApp).post('/idem-live').set('Idempotency-Key', 'replay-key-987654').send({});
+    expect(idemReplay.status).toBe(201);
+    expect(idemReplay.headers['idempotency-replayed']).toBe('true');
+
+    // 3. middleware/errorHandler.js all error branches (ZodError, 413, SyntaxError, SequelizeUnique/Validation, 500 mask, headersSent)
+    const errApp = express();
+    errApp.get('/zod', (_req, _res, next) => {
+      const r = z.object({ n: z.number() }).safeParse({ n: 'bad' });
+      next(r.success ? new Error('unexpected') : r.error);
+    });
+    errApp.get('/large', (_req, _res, next) => next(Object.assign(new Error('too big'), { type: 'entity.too.large' })));
+    errApp.get('/badjson', (_req, _res, next) =>
+      next(Object.assign(new SyntaxError('bad json'), { status: 400, body: '{bad' }))
+    );
+    errApp.get('/uniq', (_req, _res, next) =>
+      next(Object.assign(new Error('dup'), { name: 'SequelizeUniqueConstraintError', errors: [{ path: 'email' }] }))
+    );
+    errApp.get('/seqfk', (_req, _res, next) =>
+      next(Object.assign(new Error('fk'), { name: 'SequelizeForeignKeyConstraintError' }))
+    );
+    errApp.get('/boom', (_req, _res, next) => next(new Error('SECRET_DB_STACK_DETAIL')));
+    errApp.get('/sent', (_req, res, next) => {
+      res.status(200).json({ already: true });
+      next(new Error('after headers sent'));
+    });
+    errApp.use(notFoundHandler);
+    errApp.use(errorHandler);
+
+    expect((await request(errApp).get('/zod')).status).toBe(400);
+    expect((await request(errApp).get('/large')).status).toBe(413);
+    expect((await request(errApp).get('/badjson')).status).toBe(400);
+    expect((await request(errApp).get('/uniq')).status).toBe(409);
+    expect((await request(errApp).get('/seqfk')).status).toBe(422);
+    const boomRes = await request(errApp).get('/boom');
+    expect(boomRes.status).toBe(500);
+    expect(JSON.stringify(boomRes.body)).not.toContain('SECRET_DB_STACK_DETAIL');
+    expect((await request(errApp).get('/sent')).status).toBe(200);
+    expect((await request(errApp).get('/missing-route')).status).toBe(404);
+    expect(new ZodError([])).toBeInstanceOf(ZodError);
+
+    // 4. services/auth.js + middleware/auth.js + controllers/auth.js error paths
+    expect(authService.redactForAudit({ nested: [{ password: 'abc', ok: 1 }], webhook_url: 'https://x' })).toEqual({
+      nested: [{ password: '[REDACTED]', ok: 1 }],
+      webhook_url: '[REDACTED]',
+    });
+    expect(authService.redactForAudit(undefined)).toBeNull();
+    expect(authService.redactForAudit({ a: 1 }, 9)).toEqual({ a: 1 });
+
+    expect(authService.validatePasswordPolicy(/** @type {any} */ (123)).ok).toBe(false);
+    expect(authService.validatePasswordPolicy('a'.repeat(130)).ok).toBe(false);
+    expect(authService.validatePasswordPolicy('alllowercaseonly12').ok).toBe(false);
+    expect(authService.validatePasswordPolicy('ALLUPPERCASEONLY!1').ok).toBe(false);
+    expect(authService.validatePasswordPolicy('NoDigitsHere!Abc').ok).toBe(false);
+    expect(authService.validatePasswordPolicy('NoSpecialChar123Ab').ok).toBe(false);
+    expect(authService.validatePasswordPolicy('Same!1234567@a.co', { email: 'same!1234567@a.co' }).ok).toBe(false);
+    expect(authService.validatePasswordPolicy('SameUser!1234', { username: 'sameuser!1234' }).ok).toBe(false);
+
+    expect(() => authService.verifyAccessToken('', env)).toThrow();
+    const missingSidJwt = jwt.sign({}, env.JWT_SECRET, {
+      algorithm: 'HS256',
+      subject: '1',
+      issuer: env.JWT_ISSUER,
+      audience: env.JWT_AUDIENCE,
+    });
+    expect(() => authService.verifyAccessToken(missingSidJwt, env)).toThrow();
+
+    // Redis error paths in auth service & middleware
+    await expect(authService.isSessionRevoked(/** @type {any} */ ({ status: 'end' }), env, 'sid-1', null)).rejects.toMatchObject({ status: 503 });
+    await expect(
+      authService.isSessionRevoked(
+        /** @type {any} */ ({ status: 'end' }),
+        env,
+        'sid-1',
+        /** @type {any} */ ({ RefreshToken: { findAll: async () => { throw new Error('db err'); } } })
+      )
+    ).rejects.toMatchObject({ status: 503 });
+    expect(await authService.isSessionRevoked(redis, env, '', null)).toBe(false);
+    await expect(authService.incrementLockout(/** @type {any} */ (fakeThrowingRedis), env, 'x@y.z')).rejects.toMatchObject({ status: 503 });
+    await expect(authService.getLockoutCount(/** @type {any} */ (fakeThrowingRedis), env, 'x@y.z')).rejects.toMatchObject({ status: 503 });
+    await authService.clearLockout(null, env, 'x@y.z');
+    await authService.clearLockout(/** @type {any} */ (fakeThrowingRedis), env, 'x@y.z');
+    await invalidateUserPermCache(null, 'demo', 1);
+    await invalidateUserPermCache(/** @type {any} */ (fakeThrowingRedis), 'demo', 1);
+
+    expect(() => authorize('nonexistent:perm')).toThrow(/Unknown RBAC permission/);
+    const noUserApp = express();
+    noUserApp.get('/guard', authorize('view'), (_req, res) => res.json({ ok: true }));
+    noUserApp.use(errorHandler);
+    expect((await request(noUserApp).get('/guard')).status).toBe(401);
+
+    resetEnvCache();
+    const testEnv = getEnv();
+    const sequelize = getSequelize(testEnv);
+    const models = getModels(sequelize);
+    try {
+      expect(await loadAuthUser({ models, redis, env: testEnv }, 0)).toBeNull();
+      // Negative cache path for nonexistent user id
+      expect(await loadAuthUser({ models, redis, env: testEnv }, 9999999)).toBeNull();
+      expect(await loadAuthUser({ models, redis, env: testEnv }, 9999999)).toBeNull();
+      // Redis throw falls back directly to MySQL
+      const adminRow = await models.User.findOne({ where: { role: 'admin', is_active: true } });
+      expect(adminRow).not.toBeNull();
+      const loadedFallback = await loadAuthUser({ models, redis: /** @type {any} */ (fakeThrowingRedis), env: testEnv }, adminRow.id);
+      expect(loadedFallback && loadedFallback.id).toBe(adminRow.id);
+
+      await expect(verifyAndLoadUser({ models, redis, env: testEnv }, '')).rejects.toMatchObject({ status: 401 });
+
+      // Inactive user login, expired/idle refresh, inactive refresh, revokeUserSessions, and bootstrapAdmin validation branches
+      const tempEmail = `sec_err_${Date.now()}@noc.test`;
+      const tempPw = 'SecBranch!2026#Test';
+      const tempUser = await models.User.create({
+        username: `sec_err_${Date.now()}`,
+        email: tempEmail,
+        password_hash: await authService.hashPassword(tempPw),
+        role: 'user',
+        display_name: 'Sec Error Tester',
+        is_active: false,
+      });
+      try {
+        await expect(
+          authService.login({ models, redis, env: testEnv }, { email: tempEmail, password: tempPw, ip: '127.0.0.1' })
+        ).rejects.toMatchObject({ status: 401 });
+
+        // Activate, log in, test idle-timeout refresh & expired refresh & inactive-user refresh & revokeUserSessions
+        await tempUser.update({ is_active: true });
+        await authService.clearLockout(redis, testEnv, tempEmail);
+        const sess = await authService.login({ models, redis, env: testEnv }, { email: tempEmail, password: tempPw, ip: '127.0.0.1' });
+
+        // Unknown refresh token -> 401
+        await expect(
+          authService.rotateRefresh({ models, redis, env: testEnv }, { presentedToken: 'nonexistent-token-xyz' })
+        ).rejects.toMatchObject({ status: 401 });
+        await expect(
+          authService.rotateRefresh({ models, redis, env: testEnv }, { presentedToken: '' })
+        ).rejects.toMatchObject({ status: 401 });
+
+        // Force idle timeout on active refresh row -> 401 SESSION_EXPIRED
+        await models.RefreshToken.update(
+          { last_used_at: new Date(Date.now() - 120 * 60 * 1000) },
+          { where: { family_id: sess.sid } }
+        );
+        await expect(
+          authService.rotateRefresh({ models, redis, env: testEnv }, { presentedToken: sess.refresh_token })
+        ).rejects.toMatchObject({ status: 401, code: 'SESSION_EXPIRED' });
+
+        // Fresh login then deactivate user -> refresh must fail 401 and revoke family
+        const sess2 = await authService.login({ models, redis, env: testEnv }, { email: tempEmail, password: tempPw, ip: '127.0.0.1' });
+        await tempUser.update({ is_active: false });
+        await expect(
+          authService.rotateRefresh({ models, redis, env: testEnv }, { presentedToken: sess2.refresh_token })
+        ).rejects.toMatchObject({ status: 401 });
+
+        // Reactivate, log in, then revokeUserSessions & second call no-op
+        await tempUser.update({ is_active: true });
+        const sess3 = await authService.login({ models, redis, env: testEnv }, { email: tempEmail, password: tempPw, ip: '127.0.0.1' });
+        await authService.revokeUserSessions({ models, redis, env: testEnv }, tempUser.id, 'test_revoke');
+        await authService.revokeUserSessions({ models, redis, env: testEnv }, tempUser.id, 'test_noop');
+        expect(await authService.isSessionRevoked(redis, testEnv, sess3.sid, models)).toBe(true);
+
+        // Controller logout with invalid bearer token & anonymous logout (still 200)
+        const app = createApp({ env: testEnv, models, redis, queues: null });
+        const anonLogout = await request(app)
+          .post('/api/auth/logout')
+          .set('X-Requested-With', 'noc')
+          .set('Authorization', 'Bearer not.a.valid.jwt');
+        expect(anonLogout.status).toBe(200);
+
+        // Controller refresh with non-PONG / throwing redis -> 503
+        const badPingApp = createApp({
+          env: testEnv,
+          models,
+          redis: /** @type {any} */ ({ status: 'ready', ping: async () => 'NOPE', call: async () => [1, 60000] }),
+          queues: null,
+        });
+        const badPingRefresh = await request(badPingApp)
+          .post('/api/auth/refresh')
+          .set('X-Requested-With', 'noc')
+          .set('Cookie', `${authService.REFRESH_COOKIE_NAME}=anything`);
+        expect(badPingRefresh.status).toBe(503);
+
+        // bootstrapAdmin validation error paths on empty mock models
+        const emptyModels = /** @type {any} */ ({ User: { findOne: async () => null } });
+        await expect(authService.bootstrapAdmin({ models: emptyModels }, { email: '', password: '' })).rejects.toMatchObject({ status: 400 });
+        await expect(authService.bootstrapAdmin({ models: emptyModels }, { email: 'not-an-email', password: tempPw })).rejects.toMatchObject({ status: 400 });
+        await expect(authService.bootstrapAdmin({ models: emptyModels }, { email: 'ok@noc.local', password: 'weak' })).rejects.toMatchObject({ status: 400 });
+      } finally {
+        await models.RefreshToken.destroy({ where: { user_id: tempUser.id } });
+        await tempUser.destroy();
+      }
     } finally {
       await closeSequelize();
     }

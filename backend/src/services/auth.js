@@ -716,6 +716,7 @@ module.exports = {
   isSessionRevoked,
   getLockoutCount,
   incrementLockout,
+  clearLockout,
   login,
   issueSessionForUser,
   rotateRefresh,

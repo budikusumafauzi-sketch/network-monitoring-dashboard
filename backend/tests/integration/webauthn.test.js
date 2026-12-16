@@ -10,7 +10,15 @@ const { getRedis } = require('../../src/config/redis');
 const { getModels } = require('../../src/models');
 const { createApp } = require('../../app');
 const authService = require('../../src/services/auth');
-const { getMfaPolicyStatus } = require('../../src/services/webauthn');
+const {
+  resolveRpConfig,
+  getMfaPolicyStatus,
+  beginAuthentication,
+  finishRegistration,
+  verifyAuthentication,
+  deleteUserCredential,
+  adminResetUserMfa,
+} = require('../../src/services/webauthn');
 const { parseResetMfaArgs, resetMfaByCli } = require('../../src/scripts/resetMfa');
 
 // Minimal RFC 8949 CBOR encoder sufficient for WebAuthn COSE EC2 P-256 keys & attestation objects
@@ -462,5 +470,77 @@ describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay
       await models.RefreshToken.destroy({ where: { user_id: peerAdmin.id } });
       await peerAdmin.destroy();
     }
+  });
+
+  test('T-fix-15: covers WebAuthn service & controller error paths (RP fallback, Redis 503, invalid challenge/attestation/assertion, 404)', async () => {
+    // 1. resolveRpConfig branches (invalid URL fallback & explicit WEBAUTHN_RP_ID)
+    const origRp = process.env.WEBAUTHN_RP_ID;
+    const origOrigin = process.env.WEBAUTHN_ORIGIN;
+    try {
+      delete process.env.WEBAUTHN_RP_ID;
+      process.env.WEBAUTHN_ORIGIN = 'not-a-valid-url';
+      expect(resolveRpConfig(env).rpID).toBe('localhost');
+      process.env.WEBAUTHN_RP_ID = 'noc.example.internal';
+      process.env.WEBAUTHN_ORIGIN = 'https://noc.example.internal';
+      expect(resolveRpConfig(env)).toEqual({ rpID: 'noc.example.internal', origins: ['https://noc.example.internal'] });
+    } finally {
+      if (origRp === undefined) delete process.env.WEBAUTHN_RP_ID;
+      else process.env.WEBAUTHN_RP_ID = origRp;
+      if (origOrigin === undefined) delete process.env.WEBAUTHN_ORIGIN;
+      else process.env.WEBAUTHN_ORIGIN = origOrigin;
+    }
+
+    // 2. beginAuthentication when user has 0 enrolled credentials -> 400 MFA_NOT_ENROLLED
+    await models.WebAuthnCredential.destroy({ where: { user_id: testUser.id } });
+    await expect(beginAuthentication({ models, redis, env }, testUser)).rejects.toMatchObject({
+      status: 400,
+      code: 'MFA_NOT_ENROLLED',
+    });
+
+    // 3. Redis-down / throwing Redis on challenge store/consume -> 503 SERVICE_UNAVAILABLE
+    await expect(
+      finishRegistration({ models, redis: { status: 'end' }, env }, testUser, { challenge_token: 'short', response: {} })
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(
+      verifyAuthentication({ models, redis: { status: 'end' }, env }, { challenge_token: 'valid-length-token-1234', response: {} })
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(
+      finishRegistration(
+        { models, redis: { status: 'ready', getdel: async () => { throw new Error('boom'); } }, env },
+        testUser,
+        { challenge_token: 'valid-length-token-1234', response: {} }
+      )
+    ).rejects.toMatchObject({ status: 503 });
+
+    // 4. Short / expired / mismatched challenge tokens & invalid attestation / assertion payloads
+    await expect(
+      finishRegistration({ models, redis, env }, testUser, { challenge_token: 'too-short', response: {} })
+    ).rejects.toMatchObject({ status: 400, code: 'MFA_CHALLENGE_INVALID' });
+
+    const rlKeys = await redis.keys(`${env.DATA_MODE}:rl:login:*`);
+    if (rlKeys.length) await redis.del(...rlKeys);
+    const loginRes = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    const token = loginRes.body.access_token;
+
+    // Start registration, then try to feed its challenge to verifyAuthentication (kind mismatch -> 400)
+    const regOpts = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    const mismatchAuth = await request(app)
+      .post('/api/auth/mfa/authenticate/verify')
+      .send({ challenge_token: regOpts.body.challenge_token, response: { id: 'abc' } });
+    expect(mismatchAuth.status).toBe(400);
+
+    // Invalid attestation payload -> 400 MFA_VERIFICATION_FAILED
+    const regOpts2 = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    const badAttest = await request(app)
+      .post('/api/auth/mfa/register/verify')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ challenge_token: regOpts2.body.challenge_token, response: { id: 'bad', rawId: 'bad', type: 'public-key', response: {} } });
+    expect(badAttest.status).toBe(400);
+
+    // Delete nonexistent credential & admin reset nonexistent user -> 404
+    const del404 = await request(app).delete('/api/auth/mfa/credentials/9999999').set('Authorization', `Bearer ${token}`);
+    expect(del404.status).toBe(404);
+    await expect(deleteUserCredential({ models }, testUser, 9999999)).rejects.toMatchObject({ status: 404 });
+    await expect(adminResetUserMfa({ models }, 9999999, testUser)).rejects.toMatchObject({ status: 404 });
   });
 });
