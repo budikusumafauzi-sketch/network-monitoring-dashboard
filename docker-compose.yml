@@ -175,6 +175,10 @@ services:
       SERVICE_NAME: noc-api
       OTEL_SERVICE_NAME: noc-api
       METRICS_PORT: 9101
+      TLS_CERT_PATH: /etc/nginx/certs/server.crt
+    volumes:
+      # Least-privilege public certificate mount only (never server.key) for T-210 expiry gauge
+      - ./infra/nginx/certs/server.crt:/etc/nginx/certs/server.crt:ro
     cap_drop:
       - ALL
     security_opt:

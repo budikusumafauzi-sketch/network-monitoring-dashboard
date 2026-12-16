@@ -2,6 +2,13 @@
 # Generate a local self-signed TLS certificate with SANs (localhost, 127.0.0.1, ::1)
 # for development and test HTTPS termination in Nginx (R-SEC-14, ARCH §10).
 # For staging/production, replace with a real/CA-issued certificate.
+#
+# Renewal & zero-downtime reload procedure (R-SEC-14, T-210):
+#   Dev:  FORCE=1 bash scripts/gen-dev-cert.sh && docker compose exec web nginx -s reload
+#   Prod: install renewed fullchain PEM -> infra/nginx/certs/server.crt (0644) and private key
+#         -> infra/nginx/certs/server.key (0640, owned by nginx UID 101), validate with
+#         `docker compose exec web nginx -t && docker compose exec web nginx -s reload`,
+#         then verify `noc_tls_cert_expiry_seconds` on Prometheus resets above 1,209,600 s (14d).
 
 set -euo pipefail
 

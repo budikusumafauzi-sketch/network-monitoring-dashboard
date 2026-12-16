@@ -3,6 +3,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const crypto = require('crypto');
 const request = require('supertest');
 const { getEnv } = require('../../src/config/env');
 const { getSequelize } = require('../../src/config/database');
@@ -190,5 +191,48 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
     // Nginx explicitly blocks /metrics from external access
     const nginxConf = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'nginx', 'nginx.conf'), 'utf8');
     expect(nginxConf).toContain('location = /metrics');
+  });
+
+  test('T-210 TLS certificate expiry gauge matches X.509 validTo accurately and detects <14d / expired / missing certs', async () => {
+    const devCertPath = path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'server.crt');
+    const pem = fs.readFileSync(devCertPath, 'utf8');
+    const x509 = new crypto.X509Certificate(pem);
+    const validToMs = Date.parse(x509.validTo);
+    expect(Number.isFinite(validToMs)).toBe(true);
+
+    // 1. Live gauge on /metrics matches X.509 validTo within ±2 seconds
+    const scrape = await httpGetText(metricsServer.port, '/metrics');
+    expect(scrape.status).toBe(200);
+    const match = /noc_tls_cert_expiry_seconds\{host="([^"]+)"\}\s+(-?\d+(?:\.\d+)?)/.exec(scrape.body);
+    expect(match).not.toBeNull();
+    const expectedSec = Math.floor((validToMs - Date.now()) / 1000);
+    expect(Math.abs(Number(match[2]) - expectedSec)).toBeLessThanOrEqual(2);
+
+    // 2. Simulated 7 days before expiry is below the 14-day (1209600s) NocTlsCertExpirySoon threshold
+    const sevenDaysBefore = inspectTlsCertExpiry(devCertPath, validToMs - 7 * 86400 * 1000);
+    expect(sevenDaysBefore.ok).toBe(true);
+    expect(sevenDaysBefore.secondsRemaining).toBe(7 * 86400);
+    expect(sevenDaysBefore.secondsRemaining).toBeLessThan(1209600);
+
+    // 3. Simulated 1 day past expiry yields negative secondsRemaining
+    const oneDayExpired = inspectTlsCertExpiry(devCertPath, validToMs + 86400 * 1000);
+    expect(oneDayExpired.ok).toBe(true);
+    expect(oneDayExpired.secondsRemaining).toBe(-86400);
+
+    // 4. Missing or unconfigured cert path fails gracefully without throwing
+    expect(inspectTlsCertExpiry(null).ok).toBe(false);
+    expect(inspectTlsCertExpiry(path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'does-not-exist.crt')).ok).toBe(false);
+
+    // Restore gauge to real current time so subsequent scrapes reflect actual dev cert
+    const restored = inspectTlsCertExpiry(devCertPath);
+    expect(restored.ok).toBe(true);
+    expect(Math.abs(restored.secondsRemaining - expectedSec)).toBeLessThanOrEqual(2);
+
+    // 5. Verify Compose mounts ONLY server.crt (not server.key) into api and Prometheus alert threshold = 14d (1209600s)
+    const composeYml = fs.readFileSync(path.join(REPO_ROOT, 'docker-compose.yml'), 'utf8');
+    expect(composeYml).toContain('./infra/nginx/certs/server.crt:/etc/nginx/certs/server.crt:ro');
+    expect(composeYml).toContain('TLS_CERT_PATH: /etc/nginx/certs/server.crt');
+    const rulesYml = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'prometheus', 'rules.yml'), 'utf8');
+    expect(rulesYml).toContain('expr: noc_tls_cert_expiry_seconds < 1209600');
   });
 });
