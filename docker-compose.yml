@@ -412,8 +412,8 @@ services:
     ports:
       - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
     environment:
-      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-in-env}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?GRAFANA_ADMIN_USER is required}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
       GF_USERS_ALLOW_SIGN_UP: 'false'
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -437,6 +437,8 @@ services:
     profiles: ['observability']
     restart: unless-stopped
     command: ['-config.file=/etc/loki/loki.yml']
+    ports:
+      - '127.0.0.1:${LOKI_PORT:-3100}:3100'
     volumes:
       - ./infra/loki/loki.yml:/etc/loki/loki.yml:ro
       - loki_data:/loki
@@ -454,6 +456,8 @@ services:
     profiles: ['observability']
     restart: unless-stopped
     command: ['-config.file=/etc/tempo/tempo.yml']
+    ports:
+      - '127.0.0.1:${TEMPO_PORT:-3200}:3200'
     volumes:
       - ./infra/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
       - tempo_data:/var/tempo

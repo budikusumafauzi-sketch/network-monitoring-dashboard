@@ -234,5 +234,18 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
     expect(composeYml).toContain('TLS_CERT_PATH: /etc/nginx/certs/server.crt');
     const rulesYml = fs.readFileSync(path.join(REPO_ROOT, 'infra', 'prometheus', 'rules.yml'), 'utf8');
     expect(rulesYml).toContain('expr: noc_tls_cert_expiry_seconds < 1209600');
+
+    // 6. T-fix-12: zero default observability credentials & strict 127.0.0.1 bindings (R-SEC-07, R-SEC-24)
+    expect(composeYml).not.toContain('change-me-in-env');
+    expect(composeYml).toContain('GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?');
+    expect(composeYml).toContain('GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?');
+    expect(composeYml).toContain("127.0.0.1:${PROMETHEUS_PORT:-9090}:9090");
+    expect(composeYml).toContain("127.0.0.1:${GRAFANA_PORT:-3000}:3000");
+    expect(composeYml).toContain("127.0.0.1:${LOKI_PORT:-3100}:3100");
+    expect(composeYml).toContain("127.0.0.1:${TEMPO_PORT:-3200}:3200");
+    const envExample = fs.readFileSync(path.join(REPO_ROOT, '.env.example'), 'utf8');
+    expect(envExample).toMatch(/^GRAFANA_ADMIN_PASSWORD=$/m);
+    const genSecrets = fs.readFileSync(path.join(REPO_ROOT, 'scripts', 'gen-secrets.sh'), 'utf8');
+    expect(genSecrets).toContain('GRAFANA_ADMIN_PASSWORD=');
   });
 });
