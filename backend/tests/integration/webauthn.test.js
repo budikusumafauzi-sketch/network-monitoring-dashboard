@@ -1,6 +1,8 @@
 'use strict';
 
 const crypto = require('crypto');
+const path = require('path');
+const { spawnSync } = require('child_process');
 const request = require('supertest');
 const { getEnv } = require('../../src/config/env');
 const { getSequelize } = require('../../src/config/database');
@@ -8,6 +10,8 @@ const { getRedis } = require('../../src/config/redis');
 const { getModels } = require('../../src/models');
 const { createApp } = require('../../app');
 const authService = require('../../src/services/auth');
+const { getMfaPolicyStatus } = require('../../src/services/webauthn');
+const { parseResetMfaArgs, resetMfaByCli } = require('../../src/scripts/resetMfa');
 
 // Minimal RFC 8949 CBOR encoder sufficient for WebAuthn COSE EC2 P-256 keys & attestation objects
 function cborUint(major, val) {
@@ -168,17 +172,24 @@ describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay
     // Clear any leftover credentials so we test clean zero-enrolled state first
     await models.WebAuthnCredential.destroy({ where: {} });
 
-    // 1. Policy enabled with 0 enrolled keys -> ST-18 MUST honestly report NOT ENFORCED (OQ-10)
+    // 1. T-fix-13: enabling security.mfa_enforced with 0 enrolled keys for acting admin MUST be refused (409)
     const login0 = await request(app).post('/api/auth/login').send({ email: testUser.email, password });
     expect(login0.status).toBe(200);
     expect(login0.body.access_token).toBeTruthy();
     const token = login0.body.access_token;
 
-    const putOn = await request(app)
+    const putOnBlocked = await request(app)
       .put('/api/v1/settings')
       .set('Authorization', `Bearer ${token}`)
       .send({ 'security.mfa_enforced': true });
-    expect(putOn.status).toBe(200);
+    expect(putOnBlocked.status).toBe(409);
+    expect(putOnBlocked.body.code).toBe('MFA_ENROLLMENT_REQUIRED');
+
+    // Honest ST-18 check even if DB setting were true with 0 keys (OQ-10)
+    const honestZero = await getMfaPolicyStatus({ models, mfaSetting: true });
+    expect(honestZero.enforced).toBe(false);
+    expect(honestZero.enrolled_count).toBe(0);
+    expect(honestZero.label).toBe('NOT ENFORCED');
 
     const stZero = await request(app).get('/api/v1/settings').set('Authorization', `Bearer ${token}`);
     expect(stZero.status).toBe(200);
@@ -214,7 +225,13 @@ describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay
     expect(listRes.body.items).toHaveLength(1);
     expect(listRes.body.items[0].public_key).toBeUndefined();
 
-    // 3. Policy enabled AND enrolled -> ST-18 MUST report `FIDO2 Enforced`
+    // 3. Now that acting admin has an enrolled key, enabling security.mfa_enforced succeeds (200) -> ST-18 `FIDO2 Enforced`
+    const putOn = await request(app)
+      .put('/api/v1/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ 'security.mfa_enforced': true });
+    expect(putOn.status).toBe(200);
+
     const stEnforced = await request(app).get('/api/v1/settings').set('Authorization', `Bearer ${token}`);
     expect(stEnforced.status).toBe(200);
     expect(stEnforced.body.mfa.enforced).toBe(true);
@@ -277,7 +294,20 @@ describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay
       });
     expect(counterReject.status).toBe(401);
 
-    // 7. Delete credential -> ST-18 flips back to NOT ENFORCED & password login succeeds directly
+    // 7. T-fix-13: deleting the last enrolled admin credential while MFA enforcement is active MUST be refused (409)
+    const delBlocked = await request(app)
+      .delete(`/api/auth/mfa/credentials/${credId}`)
+      .set('Authorization', `Bearer ${loginStep2.body.access_token}`);
+    expect(delBlocked.status).toBe(409);
+    expect(delBlocked.body.code).toBe('MFA_LOCKOUT_PREVENTED');
+
+    // Disable enforcement first, then self-deletion succeeds -> ST-18 flips to NOT ENFORCED
+    await request(app)
+      .put('/api/v1/settings')
+      .set('Authorization', `Bearer ${loginStep2.body.access_token}`)
+      .send({ 'security.mfa_enforced': false })
+      .expect(200);
+
     const delRes = await request(app)
       .delete(`/api/auth/mfa/credentials/${credId}`)
       .set('Authorization', `Bearer ${loginStep2.body.access_token}`);
@@ -289,5 +319,148 @@ describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay
       .set('Authorization', `Bearer ${loginStep2.body.access_token}`);
     expect(stAfterDel.body.mfa.enforced).toBe(false);
     expect(stAfterDel.body.mfa.label).toBe('NOT ENFORCED');
+  });
+
+  test('T-fix-13 MFA lockout safety: peer-admin recovery, last-admin demotion guard, and audited server-side CLI admin:reset-mfa', async () => {
+    const passwordHash = await authService.hashPassword(password);
+    const peerEmail = `fido2_peer_${Date.now()}@noc.test`;
+    const peerAdmin = await models.User.create({
+      username: `fido2_peer_${Date.now()}`,
+      email: peerEmail,
+      password_hash: passwordHash,
+      role: 'admin',
+      display_name: 'FIDO2 Peer Admin',
+      is_active: true,
+    });
+
+    try {
+      await models.WebAuthnCredential.destroy({ where: {} });
+      await models.SystemSetting.upsert({
+        setting_key: 'security.mfa_enforced',
+        value: false,
+        schema_version: 1,
+        updated_at: new Date(),
+      });
+      const cacheKeys = await redis.keys(`${env.DATA_MODE}:cache:*`);
+      if (cacheKeys.length) await redis.del(...cacheKeys);
+
+      // Both admins log in and enroll separate ES256 keys
+      const login1 = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+      const login2 = await request(app).post('/api/auth/login').send({ email: peerAdmin.email, password }).expect(200);
+      const tok1 = login1.body.access_token;
+      const tok2 = login2.body.access_token;
+
+      const authn1 = createSoftwareAuthenticator('localhost', 'https://localhost');
+      const authn2 = createSoftwareAuthenticator('localhost', 'https://localhost');
+
+      const reg1 = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${tok1}`).expect(200);
+      await request(app)
+        .post('/api/auth/mfa/register/verify')
+        .set('Authorization', `Bearer ${tok1}`)
+        .send({ challenge_token: reg1.body.challenge_token, label: 'Admin1 Key', response: authn1.makeAttestation(reg1.body.options.challenge) })
+        .expect(201);
+
+      const reg2 = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${tok2}`).expect(200);
+      await request(app)
+        .post('/api/auth/mfa/register/verify')
+        .set('Authorization', `Bearer ${tok2}`)
+        .send({ challenge_token: reg2.body.challenge_token, label: 'Admin2 Key', response: authn2.makeAttestation(reg2.body.options.challenge) })
+        .expect(201);
+
+      // Enable MFA enforcement (acting admin has enrolled key -> 200)
+      await request(app)
+        .put('/api/v1/settings')
+        .set('Authorization', `Bearer ${tok1}`)
+        .send({ 'security.mfa_enforced': true })
+        .expect(200);
+
+      // Peer-admin recovery: Admin 2 resets Admin 1's lost key (Admin 2 still remains enrolled -> 200 + AuditLog)
+      const peerReset = await request(app)
+        .delete(`/api/v1/users/${testUser.id}/mfa-credentials?reason=lost-yubikey`)
+        .set('Authorization', `Bearer ${tok2}`);
+      expect(peerReset.status).toBe(200);
+      expect(peerReset.body.removed_count).toBe(1);
+
+      const peerAudit = await models.AuditLog.findOne({
+        where: { action: 'auth.mfa.admin_reset', entity_id: String(testUser.id) },
+        order: [['id', 'DESC']],
+      });
+      expect(peerAudit).not.toBeNull();
+      expect(peerAudit.after_json.reason).toBe('lost-yubikey');
+
+      // Admin 1 can log in with password again to re-enroll a replacement key
+      const recoveredLogin = await request(app).post('/api/auth/login').send({ email: testUser.email, password });
+      expect(recoveredLogin.status).toBe(200);
+      expect(recoveredLogin.body.access_token).toBeTruthy();
+
+      // Now Admin 2 is the LAST enrolled active admin while enforced -> resetting or demoting Admin 2 MUST fail 409
+      const lockoutReset = await request(app)
+        .delete(`/api/v1/users/${peerAdmin.id}/mfa-credentials`)
+        .set('Authorization', `Bearer ${recoveredLogin.body.access_token}`);
+      expect(lockoutReset.status).toBe(409);
+      expect(lockoutReset.body.code).toBe('MFA_LOCKOUT_PREVENTED');
+
+      const lockoutDemote = await request(app)
+        .patch(`/api/v1/users/${peerAdmin.id}`)
+        .set('Authorization', `Bearer ${recoveredLogin.body.access_token}`)
+        .send({ role: 'operator' });
+      expect(lockoutDemote.status).toBe(409);
+      expect(lockoutDemote.body.code).toBe('MFA_LOCKOUT_PREVENTED');
+
+      // Server-side CLI arg parser check
+      const parsed = parseResetMfaArgs(['--email', 'Test@Example.com', '--disable-enforcement', '--reason', 'INC-99']);
+      expect(parsed).toEqual({ email: 'test@example.com', disableEnforcement: true, reason: 'INC-99' });
+
+      // Server-side CLI without --disable-enforcement refuses locking out last enrolled admin
+      await expect(
+        resetMfaByCli({ models, redis, env }, { email: peerAdmin.email, disableEnforcement: false, reason: 'INC-100' })
+      ).rejects.toMatchObject({ code: 'MFA_LOCKOUT_PREVENTED' });
+
+      // Real subprocess execution of `node src/scripts/resetMfa.js --email ... --disable-enforcement`
+      const cliRun = spawnSync(
+        process.execPath,
+        [
+          path.resolve(__dirname, '..', '..', 'src', 'scripts', 'resetMfa.js'),
+          '--email',
+          peerAdmin.email,
+          '--disable-enforcement',
+          '--reason',
+          'INC-42 lost hardware token',
+        ],
+        {
+          cwd: path.resolve(__dirname, '..', '..'),
+          env: process.env,
+          encoding: 'utf8',
+        }
+      );
+      expect(cliRun.status).toBe(0);
+      const cliOut = JSON.parse(cliRun.stdout.trim().split('\n').pop());
+      expect(cliOut.removed_count).toBe(1);
+      expect(cliOut.enforcement_disabled).toBe(true);
+
+      // Verify immutable CLI AuditLog + valid policy checksum + Admin 2 can now log in directly
+      const cliAudit = await models.AuditLog.findOne({
+        where: { action: 'auth.mfa.cli_reset', entity_id: String(peerAdmin.id) },
+        order: [['id', 'DESC']],
+      });
+      expect(cliAudit).not.toBeNull();
+      expect(cliAudit.actor_label).toBe('cli:admin:reset-mfa');
+      expect(cliAudit.after_json.reason).toBe('INC-42 lost hardware token');
+
+      const peerLoginAfterCli = await request(app).post('/api/auth/login').send({ email: peerAdmin.email, password });
+      expect(peerLoginAfterCli.status).toBe(200);
+      expect(peerLoginAfterCli.body.access_token).toBeTruthy();
+
+      const stAfterCli = await request(app)
+        .get('/api/v1/settings')
+        .set('Authorization', `Bearer ${peerLoginAfterCli.body.access_token}`);
+      expect(stAfterCli.status).toBe(200);
+      expect(stAfterCli.body.mfa.enforced).toBe(false);
+      expect(stAfterCli.body.integrity.verified).toBe(true);
+    } finally {
+      await models.WebAuthnCredential.destroy({ where: { user_id: peerAdmin.id } });
+      await models.RefreshToken.destroy({ where: { user_id: peerAdmin.id } });
+      await peerAdmin.destroy();
+    }
   });
 });

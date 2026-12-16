@@ -375,6 +375,54 @@ async function verifyAuthentication({ models, redis, env }, { challenge_token, r
   return { user, credential: serializeWebAuthnCredential(credRow) };
 }
 
+/**
+ * Ensure that removing a user's MFA credentials (or removing/demoting an admin)
+ * never leaves zero active MFA-enrolled administrators while `security.mfa_enforced === true` (T-fix-13).
+ * @param {{ models: any, transaction?: any, excludeUserId?: number | null, excludeCredentialId?: number | null }} opts
+ */
+async function assertEnforcedAdminRemains({ models, transaction, excludeUserId = null, excludeCredentialId = null }) {
+  if (!models?.SystemSetting || !models?.User || !models?.WebAuthnCredential) return;
+  const settingRow = await models.SystemSetting.findByPk('security.mfa_enforced', { transaction });
+  const mfaEnforced = Boolean(settingRow && settingRow.value === true);
+  if (!mfaEnforced) return;
+
+  const activeAdmins = await models.User.findAll({
+    where: { role: 'admin', is_active: true },
+    attributes: ['id'],
+    transaction,
+    raw: true,
+  });
+  const activeAdminIds = new Set(
+    activeAdmins
+      .map((u) => Number(u.id))
+      .filter((id) => excludeUserId === null || id !== Number(excludeUserId))
+  );
+  if (activeAdminIds.size === 0) {
+    throw Object.assign(
+      new Error('Cannot remove the last enrolled administrator while MFA enforcement is active'),
+      { status: 409, code: 'MFA_LOCKOUT_PREVENTED' }
+    );
+  }
+
+  const creds = await models.WebAuthnCredential.findAll({
+    where: { user_id: Array.from(activeAdminIds) },
+    attributes: ['id', 'user_id'],
+    transaction,
+    raw: true,
+  });
+  const remainingAdmins = new Set();
+  for (const c of creds) {
+    if (excludeCredentialId !== null && Number(c.id) === Number(excludeCredentialId)) continue;
+    remainingAdmins.add(Number(c.user_id));
+  }
+  if (remainingAdmins.size === 0) {
+    throw Object.assign(
+      new Error('Cannot remove the last enrolled administrator security key while MFA enforcement is active'),
+      { status: 409, code: 'MFA_LOCKOUT_PREVENTED' }
+    );
+  }
+}
+
 async function listUserCredentials({ models }, userId) {
   const rows = await models.WebAuthnCredential.findAll({
     where: { user_id: userId },
@@ -392,6 +440,7 @@ async function deleteUserCredential({ models }, user, credId, meta = {}) {
   }
   const snap = serializeWebAuthnCredential(row);
   await models.sequelize.transaction(async (t) => {
+    await assertEnforcedAdminRemains({ models, transaction: t, excludeCredentialId: row.id });
     await row.destroy({ transaction: t });
     await models.AuditLog.create(
       {
@@ -412,14 +461,78 @@ async function deleteUserCredential({ models }, user, credId, meta = {}) {
   return { deleted: true, id: Number(credId) };
 }
 
+/**
+ * Admin-assisted MFA recovery: clear a user's lost FIDO2 credentials, revoke active refresh tokens,
+ * and write an immutable AuditLog entry (T-fix-13). Refuses leaving zero enrolled admins when enforced.
+ * @param {{ models: any }} deps
+ * @param {number} targetUserId
+ * @param {{ id?: number | null, username?: string, email?: string }} actor
+ * @param {{ ip?: string, userAgent?: string, requestId?: string, action?: string, reason?: string }} [meta]
+ */
+async function adminResetUserMfa({ models }, targetUserId, actor = {}, meta = {}) {
+  const uid = Number(targetUserId);
+  return models.sequelize.transaction(async (t) => {
+    const target = await models.User.findByPk(uid, { transaction: t, lock: t.LOCK.UPDATE });
+    if (!target) {
+      throw Object.assign(new Error(`User ${uid} not found`), { status: 404, code: 'NOT_FOUND' });
+    }
+    await assertEnforcedAdminRemains({ models, transaction: t, excludeUserId: target.id });
+
+    const existing = await models.WebAuthnCredential.findAll({
+      where: { user_id: target.id },
+      transaction: t,
+    });
+    const removedIds = existing.map((c) => Number(c.id));
+    if (existing.length > 0) {
+      await models.WebAuthnCredential.destroy({ where: { user_id: target.id }, transaction: t });
+    }
+    if (models.RefreshToken) {
+      await models.RefreshToken.update(
+        { revoked_at: new Date() },
+        { where: { user_id: target.id, revoked_at: null }, transaction: t }
+      );
+    }
+
+    await models.AuditLog.create(
+      {
+        user_id: actor.id ?? null,
+        actor_label: actor.username || actor.email || 'system',
+        action: meta.action || 'auth.mfa.admin_reset',
+        entity_type: 'user',
+        entity_id: String(target.id),
+        before_json: { email: target.email, removed_count: removedIds.length, credential_ids: removedIds },
+        after_json: {
+          email: target.email,
+          remaining_count: 0,
+          ...(meta.reason ? { reason: String(meta.reason).slice(0, 200) } : {}),
+        },
+        ip: meta.ip ? String(meta.ip).slice(0, 45) : null,
+        user_agent: meta.userAgent ? String(meta.userAgent).slice(0, 255) : null,
+        request_id: meta.requestId ? String(meta.requestId).slice(0, 64) : null,
+        created_at: new Date(),
+      },
+      { transaction: t }
+    );
+
+    return {
+      success: true,
+      user_id: Number(target.id),
+      email: target.email,
+      removed_count: removedIds.length,
+    };
+  });
+}
+
 module.exports = {
   resolveRpConfig,
   getMfaPolicyStatus,
   isMfaChallengeRequired,
+  assertEnforcedAdminRemains,
   beginRegistration,
   finishRegistration,
   beginAuthentication,
   verifyAuthentication,
   listUserCredentials,
   deleteUserCredential,
+  adminResetUserMfa,
 };

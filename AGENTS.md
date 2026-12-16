@@ -177,6 +177,7 @@ A task is DONE only if **all** are true:
 | Migrations | `npm run db:migrate`, `npm run db:migrate:undo`, `npm run db:migrate:undo:all` (in `backend/`) |
 | Seed initial / DEMO | `npm run db:seed:init`, `npm run db:seed:demo` (in `backend/`; `demo` requires `DATA_MODE=demo`) |
 | Bootstrap LIVE admin | `npm run admin:create` (in `backend/`; reads `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`) |
+| Break-glass MFA reset | `npm run admin:reset-mfa -- --email <addr> [--disable-enforcement] [--reason "..."]` (in `backend/`; audited in `AuditLogs`) |
 | Run DEMO | `docker compose --profile demo up -d --build` |
 | Run LIVE | `docker compose --profile live up -d --build` |
 | Observability | add `--profile observability` |

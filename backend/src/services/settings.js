@@ -640,6 +640,42 @@ async function updateSettings(deps, rawPatch, actor = {}) {
       }
     }
 
+    // MFA lockout-safety guard (T-fix-13): refuse enabling security.mfa_enforced unless
+    // the acting admin has >= 1 enrolled WebAuthn credential and an active admin remains usable.
+    if (cleaned['security.mfa_enforced'] === true) {
+      const actorId = actor && actor.userId ? Number(actor.userId) : null;
+      const actorCreds =
+        actorId && models.WebAuthnCredential
+          ? await models.WebAuthnCredential.count({ where: { user_id: actorId }, transaction: t })
+          : 0;
+      if (actorCreds < 1) {
+        throw Object.assign(
+          new Error('Acting administrator must enroll at least one FIDO2 security key before enabling MFA enforcement'),
+          {
+            status: 409,
+            code: 'MFA_ENROLLMENT_REQUIRED',
+          }
+        );
+      }
+      const activeAdmin =
+        actorId && models.User
+          ? await models.User.findOne({
+              where: { id: actorId, role: 'admin', is_active: true },
+              attributes: ['id'],
+              transaction: t,
+            })
+          : null;
+      if (!activeAdmin) {
+        throw Object.assign(
+          new Error('MFA enforcement requires an active enrolled administrator account'),
+          {
+            status: 409,
+            code: 'MFA_LOCKOUT_PREVENTED',
+          }
+        );
+      }
+    }
+
     const currentRev = Number.isFinite(Number(map.get('config.revision')))
       ? Number(map.get('config.revision'))
       : 1;

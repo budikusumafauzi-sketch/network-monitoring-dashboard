@@ -7,6 +7,7 @@ const { z } = require('zod');
 const { authorize, invalidateUserPermCache } = require('../middleware/auth');
 const { validateBody, checkRequest, idParam } = require('../middleware/validate');
 const { validatePasswordPolicy, hashPassword, writeAudit } = require('../services/auth');
+const { assertEnforcedAdminRemains, adminResetUserMfa } = require('../services/webauthn');
 const { serializeUser } = require('../models');
 
 const ROLES = /** @type {const} */ (['admin', 'operator', 'triage', 'user']);
@@ -163,6 +164,7 @@ function createUsersRouter(deps) {
             if (otherAdmins === 0) {
               throw httpError(409, 'LAST_ADMIN_REQUIRED', 'At least one active administrator account must remain');
             }
+            await assertEnforcedAdminRemains({ models, transaction: t, excludeUserId: targetId });
           }
 
           if (patch.email && patch.email.toLowerCase() !== row.email) {
@@ -254,6 +256,7 @@ function createUsersRouter(deps) {
           if (otherAdmins === 0) {
             throw httpError(409, 'LAST_ADMIN_REQUIRED', 'At least one active administrator account must remain');
           }
+          await assertEnforcedAdminRemains({ models, transaction: t, excludeUserId: targetId });
         }
 
         const before = serializeUser(row);
@@ -281,6 +284,34 @@ function createUsersRouter(deps) {
       next(err);
     }
   });
+
+  // Admin-assisted MFA recovery for a user who lost their FIDO2 security key (T-fix-13)
+  router.delete(
+    '/:id/mfa-credentials',
+    authorize('users:write'),
+    idParam('id'),
+    checkRequest,
+    async (req, res, next) => {
+      try {
+        const targetId = Number(req.params.id);
+        const result = await adminResetUserMfa(
+          { models },
+          targetId,
+          { id: req.user.id, username: req.user.username, email: req.user.email },
+          {
+            ip: req.ip,
+            userAgent: req.get('user-agent'),
+            requestId: String(req.id || ''),
+            reason: typeof req.query.reason === 'string' ? req.query.reason : undefined,
+          }
+        );
+        await invalidateUserPermCache(redis, env.DATA_MODE, targetId);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
 
   return router;
 }

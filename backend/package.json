@@ -24,7 +24,8 @@
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "db:seed:init": "node seeders/run.js init",
     "db:seed:demo": "node seeders/run.js demo",
-    "admin:create": "node src/scripts/createAdmin.js"
+    "admin:create": "node src/scripts/createAdmin.js",
+    "admin:reset-mfa": "node src/scripts/resetMfa.js"
   },
   "keywords": [],
   "author": "",
@@ -33,7 +34,6 @@
     "@opentelemetry/auto-instrumentations-node": "^0.84.1",
     "@opentelemetry/exporter-trace-otlp-http": "^0.302.0",
     "@opentelemetry/sdk-node": "^0.302.0",
-    "@simplewebauthn/server": "^14.2.0",
     "@socket.io/redis-adapter": "^8.3.0",
     "bcrypt": "^5.1.1",
     "bullmq": "^6.7.13",
@@ -65,7 +65,6 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "2.1.9",
-    "autocannon": "^9.0.0",
     "eslint": "^8.57.1",
     "nodemon": "^3.0.3",
     "pino-pretty": "^10.3.1",
