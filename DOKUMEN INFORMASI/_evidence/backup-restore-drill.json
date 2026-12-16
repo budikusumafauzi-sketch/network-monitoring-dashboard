@@ -1,0 +1,188 @@
+{
+  "executed_at": "2026-12-16T05:34:42.367Z",
+  "source_db": "noc_demo",
+  "restore_scratch_db": "noc_p2_restore_drill",
+  "backup_file": "noc_demo-20261216T053435Z-t209-drill.sql.gz",
+  "backup_bytes": 132323,
+  "backup_duration_sec": 0.817,
+  "restore_rto_sec": 4.421,
+  "source_tables": 25,
+  "restored_tables": 25,
+  "rowcount_mismatches": 0,
+  "non_empty_restore_refused_exit_code": 2,
+  "schema_sec14_integrity": {
+    "device_status_counts": [
+      {
+        "status": "up",
+        "count": 56
+      },
+      {
+        "status": "down",
+        "count": 2
+      }
+    ],
+    "orphan_alerts": 0,
+    "orphan_interface_metrics": 0,
+    "duplicate_active_keys": 0,
+    "avg_icmp_rtt_ms": 1.927,
+    "storage_allocation_bytes": 2834432
+  },
+  "retention_policy": {
+    "daily_keep": 14,
+    "weekly_keep": 8,
+    "schedule_cron": "0 2 * * *"
+  },
+  "table_counts": [
+    {
+      "table": "AlertEvents",
+      "source": 3,
+      "restored": 3,
+      "match": true
+    },
+    {
+      "table": "AlertRules",
+      "source": 9,
+      "restored": 9,
+      "match": true
+    },
+    {
+      "table": "Alerts",
+      "source": 51,
+      "restored": 51,
+      "match": true
+    },
+    {
+      "table": "AuditLogs",
+      "source": 52,
+      "restored": 52,
+      "match": true
+    },
+    {
+      "table": "CollectorSources",
+      "source": 5,
+      "restored": 5,
+      "match": true
+    },
+    {
+      "table": "CredentialProfiles",
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    {
+      "table": "DeviceGroups",
+      "source": 4,
+      "restored": 4,
+      "match": true
+    },
+    {
+      "table": "DeviceInterfaces",
+      "source": 5,
+      "restored": 5,
+      "match": true
+    },
+    {
+      "table": "DeviceMetrics",
+      "source": 72,
+      "restored": 72,
+      "match": true
+    },
+    {
+      "table": "DeviceStates",
+      "source": 58,
+      "restored": 58,
+      "match": true
+    },
+    {
+      "table": "Devices",
+      "source": 58,
+      "restored": 58,
+      "match": true
+    },
+    {
+      "table": "EventLogs",
+      "source": 631,
+      "restored": 631,
+      "match": true
+    },
+    {
+      "table": "InterfaceMetrics",
+      "source": 558,
+      "restored": 558,
+      "match": true
+    },
+    {
+      "table": "MetricRollups",
+      "source": 1891,
+      "restored": 1891,
+      "match": true
+    },
+    {
+      "table": "MonitoredSubnets",
+      "source": 5,
+      "restored": 5,
+      "match": true
+    },
+    {
+      "table": "MonitoringChecks",
+      "source": 870,
+      "restored": 870,
+      "match": true
+    },
+    {
+      "table": "NetworkLinks",
+      "source": 74,
+      "restored": 74,
+      "match": true
+    },
+    {
+      "table": "NotificationChannels",
+      "source": 4,
+      "restored": 4,
+      "match": true
+    },
+    {
+      "table": "OutboxEvents",
+      "source": 0,
+      "restored": 0,
+      "match": true
+    },
+    {
+      "table": "RefreshTokens",
+      "source": 3,
+      "restored": 3,
+      "match": true
+    },
+    {
+      "table": "SequelizeMeta",
+      "source": 15,
+      "restored": 15,
+      "match": true
+    },
+    {
+      "table": "SystemSettings",
+      "source": 47,
+      "restored": 47,
+      "match": true
+    },
+    {
+      "table": "TrafficFlows",
+      "source": 24,
+      "restored": 24,
+      "match": true
+    },
+    {
+      "table": "Users",
+      "source": 5,
+      "restored": 5,
+      "match": true
+    },
+    {
+      "table": "WebAuthnCredentials",
+      "source": 0,
+      "restored": 0,
+      "match": true
+    }
+  ],
+  "pass": true
+}

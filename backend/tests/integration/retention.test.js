@@ -15,6 +15,7 @@ const {
   computeStorageAllocation,
   deleteInChunks,
   readS3Config,
+  pruneBackupFiles,
 } = require('../../src/services/retention');
 
 describe('T-203 Retention, tiered rollups cleanup, cold NDJSON.gz archive, and storage allocation', () => {
@@ -389,5 +390,29 @@ describe('T-203 Retention, tiered rollups cleanup, cold NDJSON.gz archive, and s
     expect(storage.archive_bytes).toBeGreaterThan(0);
     expect(storage.used_bytes).toBe(storage.db_bytes + storage.archive_bytes);
     expect(storage.headroom_bytes).toBe(storage.quota_bytes - storage.used_bytes);
+  });
+
+  test('T-209 prunes backups keeping 14 daily + 8 weekly snapshots and preserving pre-restore dumps', () => {
+    const bDir = fs.mkdtempSync(path.join(os.tmpdir(), 'noc-bak-prune-'));
+    try {
+      for (let d = 1; d <= 18; d += 1) {
+        const name = `noc_live-202611${String(d).padStart(2, '0')}T020000Z.sql.gz`;
+        fs.writeFileSync(path.join(bDir, name), 'gz');
+        fs.writeFileSync(path.join(bDir, `${name}.sha256`), 'sha');
+      }
+      for (let w = 1; w <= 10; w += 1) {
+        const name = `noc_live-202610${String(w).padStart(2, '0')}T020000Z-weekly.sql.gz`;
+        fs.writeFileSync(path.join(bDir, name), 'gz');
+      }
+      fs.writeFileSync(path.join(bDir, 'noc_live-20261201T000000Z-pre-restore.sql.gz'), 'gz');
+
+      const res = pruneBackupFiles(bDir, { dailyKeep: 14, weeklyKeep: 8 });
+      expect(res.keptDaily).toBe(14);
+      expect(res.keptWeekly).toBe(8);
+      expect(res.removed).toHaveLength(6); // 4 old daily + 2 old weekly
+      expect(fs.existsSync(path.join(bDir, 'noc_live-20261201T000000Z-pre-restore.sql.gz'))).toBe(true);
+    } finally {
+      fs.rmSync(bDir, { recursive: true, force: true });
+    }
   });
 });

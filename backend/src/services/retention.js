@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const { execFile } = require('child_process');
 const { QueryTypes } = require('sequelize');
 
 const ALLOWED_TABLES = new Set([
@@ -570,6 +571,80 @@ async function runRetentionCycle(opts) {
   return summary;
 }
 
+/**
+ * Enforce 14 daily + 8 weekly backup retention policy on `.sql.gz` files (SCHEMA §15, R-DB-12, T-209).
+ * Removes expired backup files along with their `.sha256` sidecars.
+ * @param {string} backupDir
+ * @param {{ dailyKeep?: number, weeklyKeep?: number }} [opts]
+ */
+function pruneBackupFiles(backupDir, { dailyKeep = 14, weeklyKeep = 8 } = {}) {
+  if (!backupDir || !fs.existsSync(backupDir)) {
+    return { keptDaily: 0, keptWeekly: 0, removed: [] };
+  }
+  const files = fs
+    .readdirSync(backupDir)
+    .filter((f) => f.endsWith('.sql.gz') && !f.includes('-pre-restore'))
+    .sort()
+    .reverse(); // newest timestamp lexicographically first
+
+  const weekly = files.filter((f) => f.includes('-weekly'));
+  const daily = files.filter((f) => !f.includes('-weekly'));
+
+  const toRemove = [...daily.slice(Math.max(0, dailyKeep)), ...weekly.slice(Math.max(0, weeklyKeep))];
+  for (const name of toRemove) {
+    fs.rmSync(path.join(backupDir, name), { force: true });
+    fs.rmSync(path.join(backupDir, `${name}.sha256`), { force: true });
+  }
+  return {
+    keptDaily: Math.min(daily.length, dailyKeep),
+    keptWeekly: Math.min(weekly.length, weeklyKeep),
+    removed: toRemove,
+  };
+}
+
+/**
+ * Scheduled daily database backup runner for the `maintenance` BullMQ queue (T-209, R-DB-12).
+ * Invokes `scripts/backup.sh` when `BACKUP_USER`/`BACKUP_PASSWORD` are configured; prunes 14 daily / 8 weekly.
+ * @param {{ env: any, backupDir?: string, log?: any }} opts
+ */
+async function runBackupMaintenance({ env, backupDir, log }) {
+  const dir = backupDir || process.env.BACKUP_DIR || path.resolve(__dirname, '..', '..', '..', 'backups');
+  const backupUser = process.env.BACKUP_USER;
+  const backupPassword = process.env.BACKUP_PASSWORD;
+  if (!backupUser || !backupPassword) {
+    if (log) log.info({ backupDir: dir }, 'Scheduled backup skipped: BACKUP_USER/BACKUP_PASSWORD not configured');
+    return { skipped: true, reason: 'backup_credentials_not_configured' };
+  }
+  const scriptPath = path.resolve(__dirname, '..', '..', '..', 'scripts', 'backup.sh');
+  const dbName = env.DATA_MODE === 'demo' ? env.DB_NAME_DEMO : env.DB_NAME;
+  const started = Date.now();
+  await new Promise((resolve, reject) => {
+    execFile(
+      'bash',
+      [scriptPath],
+      {
+        env: {
+          ...process.env,
+          DB_HOST: env.DB_HOST,
+          DB_PORT: String(env.DB_PORT),
+          DB_NAME: dbName,
+          BACKUP_USER: backupUser,
+          BACKUP_PASSWORD: backupPassword,
+          BACKUP_DIR: dir,
+          BACKUP_RETENTION_DAILY: '14',
+          BACKUP_RETENTION_WEEKLY: '8',
+        },
+        timeout: 300000,
+      },
+      (err) => (err ? reject(err) : resolve(undefined))
+    );
+  });
+  const pruned = pruneBackupFiles(dir, { dailyKeep: 14, weeklyKeep: 8 });
+  const durationMs = Date.now() - started;
+  if (log) log.info({ dbName, durationMs, pruned }, 'Scheduled database backup completed');
+  return { skipped: false, dbName, duration_ms: durationMs, pruned };
+}
+
 module.exports = {
   ROLLUP_RETENTION_DAYS,
   deleteInChunks,
@@ -580,4 +655,6 @@ module.exports = {
   computeStorageAllocation,
   readRetentionSettings,
   runRetentionCycle,
+  pruneBackupFiles,
+  runBackupMaintenance,
 };

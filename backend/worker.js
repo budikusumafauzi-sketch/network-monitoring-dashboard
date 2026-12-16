@@ -44,7 +44,7 @@ const {
   readSubnetSweepIntervalMin,
 } = require('./src/services/discovery');
 const { recordEventLog, installApplicationLogSink } = require('./src/services/logs');
-const { runRetentionCycle } = require('./src/services/retention');
+const { runRetentionCycle, runBackupMaintenance } = require('./src/services/retention');
 const { dispatchAlertNotification } = require('./src/services/notifier');
 const { jobIds } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
@@ -487,11 +487,21 @@ async function startWorker() {
         if (job.name === 'retention') {
           return runRetentionCycle({ sequelize, models, env, log });
         }
+        if (job.name === 'backup') {
+          return runBackupMaintenance({ env, log });
+        }
         return { skipped: true };
       },
       { env, connection: bullConn, log }
     );
     workers.push(maintenanceWorker);
+    await upsertScheduler(
+      maintenanceQueue,
+      env.DATA_MODE,
+      'daily-backup',
+      { pattern: '0 2 * * *' },
+      { name: 'backup', data: {} }
+    );
     await upsertScheduler(
       maintenanceQueue,
       env.DATA_MODE,
