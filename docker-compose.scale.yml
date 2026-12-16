@@ -1,0 +1,191 @@
+# Multi-instance scale Compose overlay (R-INF-06, R-DB-05, T-301)
+# Default single-instance deployment (`docker compose --profile demo|live up -d`) NEVER loads this file.
+#
+# Usage:
+#   DEMO scale: docker compose -f docker-compose.yml -f docker-compose.scale.yml --profile demo --profile scale up -d
+#   LIVE scale: docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.scale.yml --profile live --profile scale up -d
+#
+# R-DB-05 MySQL Connection Pool Budget (MySQL --max_connections=150, 70% cap = 105):
+#   api       DB_POOL_MAX = 20
+#   api-2     DB_POOL_MAX = 20
+#   worker    DB_POOL_MAX = 15
+#   worker-2  DB_POOL_MAX = 15
+#   collector DB_POOL_MAX =  5
+#   --------------------------
+#   App pool sum          = 75 (50.0% of 150)
+#   Exporter + admin      ~  5 ( 3.3% of 150)
+#   Total ceiling         = 80 (53.3% of 150 <= 70% ceiling of 105; 25-connection safety margin)
+
+x-logging: &scale-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+x-scale-backend-env: &scale-backend-env
+  NODE_ENV: ${NODE_ENV:-production}
+  APP_ENV: ${APP_ENV:-development}
+  DATA_MODE: ${DATA_MODE:-demo}
+  PORT: 5000
+  TRUST_PROXY: ${TRUST_PROXY:-1}
+  REQUEST_TIMEOUT_MS: ${REQUEST_TIMEOUT_MS:-30000}
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_NAME: ${DB_NAME:-noc_live}
+  DB_NAME_DEMO: ${DB_NAME_DEMO:-noc_demo}
+  DB_USER: ${DB_USER:-noc_app}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+  DB_POOL_MIN: ${DB_POOL_MIN:-2}
+  DB_SSL: ${DB_SSL:-false}
+  REDIS_URL: redis://redis:6379
+  REDIS_DB_LIVE: ${REDIS_DB_LIVE:-0}
+  REDIS_DB_DEMO: ${REDIS_DB_DEMO:-1}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+  JWT_ISSUER: ${JWT_ISSUER:-noc-platform}
+  JWT_AUDIENCE: ${JWT_AUDIENCE:-noc-web}
+  ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-15}
+  REFRESH_TTL_DAYS: ${REFRESH_TTL_DAYS:-7}
+  COOKIE_SECURE: ${COOKIE_SECURE:-true}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?APP_ENCRYPTION_KEY is required}
+  LOG_ANON_SALT: ${LOG_ANON_SALT:?LOG_ANON_SALT is required}
+  CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost}
+  WS_MAX_PAYLOAD: ${WS_MAX_PAYLOAD:-65536}
+  WS_FLUSH_MS: ${WS_FLUSH_MS:-1000}
+  WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
+  SMTP_FROM: ${SMTP_FROM:-}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
+  DEMO_FREEZE: ${DEMO_FREEZE:-false}
+  DEMO_DEFAULT_PASSWORD: ${DEMO_DEFAULT_PASSWORD:-DemoNoc!2026#Pass}
+
+services:
+  api:
+    environment:
+      DB_POOL_MAX: ${SCALE_API_DB_POOL_MAX:-20}
+
+  api-2:
+    image: ${NOC_BACKEND_IMAGE:-noc-backend}:${NOC_IMAGE_TAG:-local}
+    profiles: ['scale']
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      <<: *scale-backend-env
+      SERVICE_NAME: noc-api-2
+      OTEL_SERVICE_NAME: noc-api
+      DB_POOL_MAX: ${SCALE_API_DB_POOL_MAX:-20}
+      METRICS_PORT: 9101
+      TLS_CERT_PATH: /etc/nginx/certs/server.crt
+    volumes:
+      - ./infra/nginx/certs/server.crt:/etc/nginx/certs/server.crt:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - edge
+      - backend
+      - observability
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:5000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *scale-logging
+
+  worker:
+    environment:
+      DB_POOL_MAX: ${SCALE_WORKER_DB_POOL_MAX:-15}
+
+  worker-2:
+    image: ${NOC_BACKEND_IMAGE:-noc-backend}:${NOC_IMAGE_TAG:-local}
+    profiles: ['scale']
+    restart: unless-stopped
+    stop_grace_period: 30s
+    command: ['node', '--max-old-space-size=384', '--require', './src/platform/otel.js', 'worker.js']
+    environment:
+      <<: *scale-backend-env
+      SERVICE_NAME: noc-worker-2
+      OTEL_SERVICE_NAME: noc-worker
+      WORKER_INSTANCE_ID: noc-worker-2
+      DB_POOL_MAX: ${SCALE_WORKER_DB_POOL_MAX:-15}
+      METRICS_PORT: 9102
+    sysctls:
+      - net.ipv4.ping_group_range=0 2147483647
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - archive_data:/app/archive
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - backend
+      - observability
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          const { createRedisClient, safeCloseRedis, modeKey } = require('./src/config/redis');
+          const { getEnv } = require('./src/config/env');
+          (async()=>{ const e=getEnv(); const r=createRedisClient(e,{role:'hc'}); const keys=await r.keys(modeKey(e.DATA_MODE,'collector','worker','*')); await safeCloseRedis(r); process.exit(keys.length>0?0:1); })().catch(()=>process.exit(1));
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+    logging: *scale-logging
+
+  collector:
+    environment:
+      DB_POOL_MAX: ${SCALE_COLLECTOR_DB_POOL_MAX:-5}
+
+  web:
+    volumes:
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+      - ./infra/nginx/nginx.scale.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      api-2:
+        condition: service_healthy

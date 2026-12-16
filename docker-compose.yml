@@ -174,6 +174,7 @@ services:
       <<: *backend-env
       SERVICE_NAME: noc-api
       OTEL_SERVICE_NAME: noc-api
+      DB_POOL_MAX: ${API_DB_POOL_MAX:-25}
       METRICS_PORT: 9101
       TLS_CERT_PATH: /etc/nginx/certs/server.crt
     volumes:
@@ -227,6 +228,7 @@ services:
       <<: *backend-env
       SERVICE_NAME: noc-worker
       OTEL_SERVICE_NAME: noc-worker
+      DB_POOL_MAX: ${WORKER_DB_POOL_MAX:-15}
       METRICS_PORT: 9102
     # Non-root ICMP echo socket access (R-INF-04)
     sysctls:
@@ -283,6 +285,7 @@ services:
       <<: *backend-env
       SERVICE_NAME: noc-collector
       OTEL_SERVICE_NAME: noc-collector
+      DB_POOL_MAX: ${COLLECTOR_DB_POOL_MAX:-5}
       METRICS_PORT: 9103
     ports:
       - '${SYSLOG_HOST_PORT:-514}:5514/udp'

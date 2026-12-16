@@ -147,6 +147,17 @@ describe('integration: Socket.IO gateway, auth, Redis adapter & backpressure (T-
 
     const stateBatch = await statePromise;
     expect(stateBatch).toEqual([{ id: 1, status: 'down', rtt_ms: null }]);
+
+    // T-301: localOnly=true prevents N× echo when every replica receives the same Redis Pub/Sub worker broadcast
+    let localEchoCount = 0;
+    clientB.on('v1:bandwidth.tick', () => { localEchoCount += 1; });
+    rtA.emitBatched('page:overview', 'v1:bandwidth.tick', 'bw', { in_bps: 100 }, { localOnly: true });
+    rtB.emitBatched('page:overview', 'v1:bandwidth.tick', 'bw', { in_bps: 100 }, { localOnly: true });
+    rtA.flushNow();
+    rtB.flushNow();
+    await new Promise((r) => setTimeout(r, 120));
+    expect(localEchoCount).toBe(1);
+
     clientB.disconnect();
   });
 

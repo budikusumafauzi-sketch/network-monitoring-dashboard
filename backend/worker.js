@@ -554,6 +554,10 @@ async function startWorker() {
       try {
         const now = new Date();
         const step = Math.floor(now.getTime() / 5000);
+        // Atomic Redis step guard prevents duplicate DEMO ticks when multiple workers run in --profile scale (T-301)
+        const lockKey = modeKey('demo', 'demo-tick', String(step));
+        const won = await stateRedis.set(lockKey, instanceId, 'EX', 4, 'NX').catch(() => 'OK');
+        if (won !== 'OK') return;
         const tickRng = mulberry32((DEFAULT_DEMO_SEED ^ step) >>> 0);
         const inBps = Math.round(1_450_000_000 + (tickRng() - 0.5) * 140_000_000);
         const outBps = Math.round(645_000_000 + (tickRng() - 0.5) * 60_000_000);

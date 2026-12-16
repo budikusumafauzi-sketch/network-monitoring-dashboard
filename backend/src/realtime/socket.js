@@ -185,12 +185,13 @@ function createRealtime(httpServer, deps) {
   });
 
   // Bounded coalescing outbound buffer (drop-oldest past MAX_PENDING_ITEMS, R-REL-07, R-REL-12)
-  /** @type {Map<string, { room: string, event: string, value: any }>} */
+  /** @type {Map<string, { room: string, event: string, value: any, localOnly: boolean }>} */
   const pending = new Map();
 
-  function emitBatched(room, event, key, value) {
+  function emitBatched(room, event, key, value, opts = {}) {
     if (isClosed) return;
-    const mapKey = `${room}|${event}|${key}`;
+    const localOnly = Boolean(opts && opts.localOnly);
+    const mapKey = `${localOnly ? 'L' : 'G'}|${room}|${event}|${key}`;
     if (!pending.has(mapKey) && pending.size >= MAX_PENDING_ITEMS) {
       const oldestKey = pending.keys().next().value;
       if (oldestKey !== undefined) {
@@ -200,29 +201,33 @@ function createRealtime(httpServer, deps) {
     }
     // Re-insert so insertion order reflects recency and latest value overwrites stale update
     pending.delete(mapKey);
-    pending.set(mapKey, { room, event, value });
+    pending.set(mapKey, { room, event, value, localOnly });
   }
 
   function flushNow() {
     if (pending.size === 0 || isClosed) return;
-    /** @type {Map<string, { room: string, event: string, items: any[] }>} */
+    /** @type {Map<string, { room: string, event: string, localOnly: boolean, items: any[] }>} */
     const grouped = new Map();
     for (const entry of pending.values()) {
-      const targetKey = `${entry.room}|${entry.event}`;
+      const targetKey = `${entry.localOnly ? 'L' : 'G'}|${entry.room}|${entry.event}`;
       let bucket = grouped.get(targetKey);
       if (!bucket) {
-        bucket = { room: entry.room, event: entry.event, items: [] };
+        bucket = { room: entry.room, event: entry.event, localOnly: entry.localOnly, items: [] };
         grouped.set(targetKey, bucket);
       }
       bucket.items.push(entry.value);
     }
     pending.clear();
 
-    for (const { room, event, items } of grouped.values()) {
+    for (const { room, event, localOnly, items } of grouped.values()) {
       const cap = event === 'v1:log.batch' ? LOG_MAX_BATCH : DEFAULT_MAX_BATCH;
       const slice = items.length > cap ? items.slice(items.length - cap) : items;
       if (items.length > cap) droppedOutbound += items.length - cap;
-      io.to(room).emit(event, slice);
+      if (localOnly) {
+        io.local.to(room).emit(event, slice);
+      } else {
+        io.to(room).emit(event, slice);
+      }
     }
   }
 

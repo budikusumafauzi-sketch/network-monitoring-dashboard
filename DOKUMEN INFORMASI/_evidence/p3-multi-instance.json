@@ -1,0 +1,123 @@
+{
+  "generated_at": "2026-12-16T15:10:26.410Z",
+  "task": "T-301",
+  "profile": "demo+scale",
+  "replicas": {
+    "api": 2,
+    "worker": 2,
+    "web": 1,
+    "collector_budgeted": 1
+  },
+  "pool_budget": {
+    "mysql_max_connections": 150,
+    "ceiling_70pct": 105,
+    "per_service": {
+      "api": 20,
+      "api-2": 20,
+      "worker": 15,
+      "worker-2": 15,
+      "collector": 5
+    },
+    "app_pool_sum": 75,
+    "app_pool_pct": 50,
+    "exporter_and_admin_reserve": 5,
+    "total_budgeted": 80,
+    "total_budgeted_pct": 53.33,
+    "within_70pct_rule": true
+  },
+  "tests": {
+    "replica_health_and_pools": {
+      "api_1_status": 200,
+      "api_1_pool_max": 20,
+      "api_1_workers_seen": 3,
+      "api_2_status": 200,
+      "api_2_pool_max": 20,
+      "api_2_workers_seen": 3,
+      "worker_heartbeats": [
+        {
+          "instance_id": "97993dce7331-7",
+          "revision": "1"
+        },
+        {
+          "instance_id": "594b98de5c0e-7",
+          "revision": "1"
+        },
+        {
+          "instance_id": "noc-worker-2",
+          "revision": "1"
+        }
+      ],
+      "pass": true
+    },
+    "stateless_auth_across_replicas": {
+      "login_api_1_status": 200,
+      "devices_api_2_with_api_1_token_status": 200,
+      "devices_count": 10,
+      "refresh_on_api_2_status": 200,
+      "overview_api_1_with_api_2_rotated_token_status": 200,
+      "pass": true
+    },
+    "cross_replica_websocket": {
+      "settings_put_api_1_status": 200,
+      "client_a_on_api_1_received_config_revisions": 1,
+      "client_b_on_api_2_received_config_revisions": 1,
+      "client_a_worker_pubsub_count": 1,
+      "client_b_worker_pubsub_count": 1,
+      "zero_duplicate_worker_broadcast": true,
+      "pass": true
+    },
+    "distributed_worker_scaling": {
+      "devices": 20,
+      "concurrent_enqueue_attempts": 40,
+      "unique_devices_probed": 20,
+      "total_executions": 20,
+      "executions_per_worker": {
+        "worker-1": 12,
+        "worker-2": 8
+      },
+      "duplicate_probes": 0,
+      "live_compose_worker_replicas_active": 3,
+      "pass": true
+    },
+    "nginx_lb_and_mysql_pool_budget": {
+      "nginx_https_probe": {
+        "ok2xx": 48,
+        "status429": 0,
+        "other": 0,
+        "api_1_requests_delta": 25,
+        "api_2_requests_delta": 25,
+        "both_replicas_served": true
+      },
+      "dual_replica_load": {
+        "api_1_req_per_sec": 88.3,
+        "api_1_2xx": 1060,
+        "api_1_429": 0,
+        "api_1_p95_ms": 460,
+        "api_2_req_per_sec": 93.6,
+        "api_2_2xx": 1123,
+        "api_2_429": 0,
+        "api_2_p95_ms": 467,
+        "combined_req_per_sec": 181.9,
+        "api_1_pool_observed": {
+          "size": 20,
+          "in_use": 0
+        },
+        "api_2_pool_observed": {
+          "size": 20,
+          "in_use": 0
+        }
+      },
+      "mysql_connections": {
+        "max_connections": 150,
+        "ceiling_70pct": 105,
+        "max_used_connections": 53,
+        "max_used_pct": 35.33,
+        "peak_threads_during_load": 43,
+        "threads_connected_after": 43,
+        "within_70pct_ceiling": true
+      },
+      "pass": true
+    }
+  },
+  "overall_pass": true
+}

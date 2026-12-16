@@ -97,7 +97,8 @@ async function start() {
         const key = String(payload.coalesceKey || payload.event);
         const body = payload.payload !== undefined ? payload.payload : payload.data;
         for (const room of rooms) {
-          realtime.emitBatched(room, payload.event, key, body);
+          // Redis Pub/Sub already fans out to every API replica; emit locally to avoid N× duplicate delivery (T-301)
+          realtime.emitBatched(room, payload.event, key, body, { localOnly: true });
         }
       }
     } catch (_err) {
