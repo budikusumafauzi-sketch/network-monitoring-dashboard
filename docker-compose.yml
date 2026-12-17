@@ -90,8 +90,8 @@ services:
       test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -u$$DB_USER -p$$DB_PASSWORD --silent']
       interval: 10s
       timeout: 5s
-      start_period: 25s
-      retries: 12
+      start_period: 45s
+      retries: 15
     deploy:
       resources:
         limits:

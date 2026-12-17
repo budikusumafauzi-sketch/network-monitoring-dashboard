@@ -1,0 +1,10 @@
+# Ensure Linux-mounted scripts and container configs ALWAYS check out with LF
+# even on Windows hosts with core.autocrlf=true (caught by T-903 clean-room clone).
+* text=auto
+*.sh text eol=lf
+*.sql text eol=lf
+*.conf text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.alloy text eol=lf
+Dockerfile text eol=lf
