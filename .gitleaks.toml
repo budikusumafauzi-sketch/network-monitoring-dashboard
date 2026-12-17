@@ -1,0 +1,19 @@
+# Gitleaks configuration for Network Monitoring Dashboard (T-fix-20, R-SEC-07).
+# Extends all built-in gitleaks rules and allowlists ONLY two verified synthetic
+# HTTP Idempotency-Key test header literals in backend/tests/integration/security.test.js
+# that matched generic-api-key by regex shape (not real secrets or credentials).
+
+title = "NOC Dashboard Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic Idempotency-Key HTTP test header values in integration test (non-secret)"
+regexTarget = "line"
+paths = [
+  '''^backend/tests/integration/security\.test\.js$''',
+]
+regexes = [
+  '''Idempotency-Key',\s*'(?:valid-key-123456|replay-key-987654)'\)''',
+]

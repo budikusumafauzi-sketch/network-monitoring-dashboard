@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Reject tracked node_modules and .env files
         run: |
@@ -301,6 +301,7 @@ jobs:
           docker compose --profile demo config --quiet
           docker compose --profile test config --quiet
           docker compose --profile demo --profile observability config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.scale.yml --profile demo --profile scale config --quiet
           docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile live config --quiet
 
       - name: Build backend image

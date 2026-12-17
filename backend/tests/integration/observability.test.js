@@ -1,9 +1,11 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
+const { execFileSync } = require('child_process');
 const request = require('supertest');
 const { getEnv } = require('../../src/config/env');
 const { getSequelize } = require('../../src/config/database');
@@ -48,8 +50,39 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
   let bullConn;
   let queues;
   let metricsServer;
+  let certPath;
+  let tempCertDir = null;
 
   beforeAll(async () => {
+    const repoDevCert = path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'server.crt');
+    if (fs.existsSync(repoDevCert) && process.env.NOC_TEST_EPHEMERAL_CERT !== '1') {
+      certPath = repoDevCert;
+    } else {
+      // Clean CI clones intentionally omit git-ignored dev certs; mint a disposable X.509 cert in os.tmpdir()
+      tempCertDir = fs.mkdtempSync(path.join(os.tmpdir(), 'noc-obs-cert-'));
+      certPath = path.join(tempCertDir, 'server.crt');
+      const keyPath = path.join(tempCertDir, 'server.key');
+      execFileSync(
+        'openssl',
+        [
+          'req',
+          '-x509',
+          '-newkey',
+          'rsa:2048',
+          '-keyout',
+          keyPath,
+          '-out',
+          certPath,
+          '-days',
+          '365',
+          '-nodes',
+          '-subj',
+          '/CN=localhost',
+        ],
+        { stdio: 'pipe' }
+      );
+    }
+
     bullConn = createRedisClient(env, { forBullMq: true, role: 'obs-test-bullmq' });
     queues = createQueueRegistry({ env, connection: bullConn });
     metricsServer = await startMetricsServer({
@@ -59,7 +92,7 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
       sequelize,
       queues,
       models,
-      tlsCertPath: path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'server.crt'),
+      tlsCertPath: certPath,
       getWsConnections: () => 3,
     });
   });
@@ -68,6 +101,7 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
     if (metricsServer) await metricsServer.close();
     if (queues) await queues.closeAll();
     if (bullConn) await safeCloseRedis(bullConn);
+    if (tempCertDir) fs.rmSync(tempCertDir, { recursive: true, force: true });
   });
 
   test('exposes every mandatory ARCH §11 metric on internal /metrics with bounded labels and keeps public API isolated', async () => {
@@ -131,8 +165,8 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
     expect(body).toContain('noc_udp_recv_buffer_shortfall{source="syslog"} 1');
     expect(body).toContain('noc_udp_recv_buffer_shortfall{source="netflow"} 0');
 
-    // Cert expiry helper returns realistic positive seconds for dev cert
-    const certInfo = inspectTlsCertExpiry(path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'server.crt'));
+    // Cert expiry helper returns realistic positive seconds for dev/ephemeral cert
+    const certInfo = inspectTlsCertExpiry(certPath);
     expect(certInfo.ok).toBe(true);
     expect(certInfo.secondsRemaining).toBeGreaterThan(86400);
   });
@@ -207,7 +241,7 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
   });
 
   test('T-210 TLS certificate expiry gauge matches X.509 validTo accurately and detects <14d / expired / missing certs', async () => {
-    const devCertPath = path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'server.crt');
+    const devCertPath = certPath;
     const pem = fs.readFileSync(devCertPath, 'utf8');
     const x509 = new crypto.X509Certificate(pem);
     const validToMs = Date.parse(x509.validTo);

@@ -91,6 +91,8 @@ describe('integration: Redis module & stampede-safe cache (T-009, ARCH §6.1)', 
 
     const mem = await getRedisMemory(demoClient);
     expect(mem.used_bytes).toBeGreaterThan(0);
-    expect(mem.max_bytes).toBeGreaterThan(0);
+    expect(mem.max_bytes).toBeGreaterThanOrEqual(0);
+    // Redis containers without explicit --maxmemory report maxmemory=0 while total_system_memory > 0
+    expect(mem.max_bytes > 0 || mem.total_system_bytes > 0).toBe(true);
   });
 });
