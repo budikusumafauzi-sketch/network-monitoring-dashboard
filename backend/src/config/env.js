@@ -109,6 +109,10 @@ const rawEnvSchema = z
     RATE_LIMIT_EXPORT_MAX: intFromEnv(10, 1, 1000),
     RATE_LIMIT_SEARCH_MAX: intFromEnv(120, 1, 10000),
     RATE_LIMIT_SETTINGS_MAX: intFromEnv(30, 1, 1000),
+    // Internal dev/test harness-only switches (NEVER documented in .env.example; rejected in staging/production, T-fix-17)
+    DISABLE_RATE_LIMIT: boolFromEnv(false),
+    RATE_LIMIT_DISABLED: boolFromEnv(false),
+    RATE_LIMIT_BYPASS: boolFromEnv(false),
 
     // WebSocket / realtime
     WS_MAX_PAYLOAD: intFromEnv(65536, 1024, 1048576),
@@ -198,6 +202,36 @@ const rawEnvSchema = z
         code: 'custom',
         path: ['DB_POOL_MIN'],
         message: 'DB_POOL_MIN must be <= DB_POOL_MAX',
+      });
+    }
+
+    // Rate-limit bypass / load-harness ceiling guard (T-fix-17, R-SEC-15, R-INF-10)
+    if (strictEnv && (data.DISABLE_RATE_LIMIT || data.RATE_LIMIT_DISABLED || data.RATE_LIMIT_BYPASS)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DISABLE_RATE_LIMIT'],
+        message: 'Disabling or bypassing rate limiting is strictly forbidden in staging/production (R-SEC-15)',
+      });
+    }
+    if (strictEnv && data.RATE_LIMIT_GLOBAL_MAX > 10000) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RATE_LIMIT_GLOBAL_MAX'],
+        message: 'RATE_LIMIT_GLOBAL_MAX cannot exceed 10,000/min in staging/production (R-SEC-15)',
+      });
+    }
+    if (strictEnv && data.RATE_LIMIT_AUTH_USER_MAX > 10000) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RATE_LIMIT_AUTH_USER_MAX'],
+        message: 'RATE_LIMIT_AUTH_USER_MAX cannot exceed 10,000/min in staging/production (R-SEC-15)',
+      });
+    }
+    if (strictEnv && data.RATE_LIMIT_LOGIN_MAX > 100) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RATE_LIMIT_LOGIN_MAX'],
+        message: 'RATE_LIMIT_LOGIN_MAX cannot exceed 100 per window in staging/production (R-SEC-15)',
       });
     }
 

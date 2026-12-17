@@ -280,6 +280,32 @@ function makeLimiter(redis, mode, opts) {
  * @param {ReturnType<import('../config/env').parseEnv>} env
  */
 function createRateLimiters(redis, env) {
+  const appEnv = env.APP_ENV || env.NODE_ENV;
+  const strictEnv = env.NODE_ENV === 'production' || appEnv === 'production' || appEnv === 'staging';
+  const disableRequested = Boolean(
+    env.DISABLE_RATE_LIMIT || env.RATE_LIMIT_DISABLED || env.RATE_LIMIT_BYPASS
+  );
+  if (disableRequested) {
+    if (strictEnv) {
+      throw new Error('DISABLE_RATE_LIMIT is strictly forbidden in staging/production (R-SEC-15)');
+    }
+    logger.warn(
+      { nodeEnv: env.NODE_ENV, appEnv },
+      'Rate limiting disabled for local dev/test benchmark harness (blocked in staging/production)'
+    );
+    const passthrough = (_req, _res, next) => next();
+    return {
+      global: passthrough,
+      authUser: passthrough,
+      login: passthrough,
+      refresh: passthrough,
+      poll: passthrough,
+      export: passthrough,
+      search: passthrough,
+      settingsWrite: passthrough,
+    };
+  }
+
   const mode = env.DATA_MODE;
   const userOrIp = (req) => (req.user && req.user.id ? `u:${req.user.id}` : `ip:${clientIpKey(req)}`);
 

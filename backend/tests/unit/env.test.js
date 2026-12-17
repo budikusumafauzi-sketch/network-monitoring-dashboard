@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { parseEnv } = require('../../src/config/env');
+const { createRateLimiters } = require('../../src/middleware/security');
 const { parseKeyring, encrypt, decrypt, sha256Hex, dedupHash16, hmacSha256Hex, safeEqual } = require('../../src/utils/crypto');
 
 const validKey1 = crypto.randomBytes(32).toString('base64');
@@ -87,13 +88,44 @@ describe('config/env parseEnv', () => {
     expect(() => parseEnv(baseEnv({ APP_ENCRYPTION_KEY: 'k1:dG9vc2hvcnQ=' }))).toThrow(/32 bytes/i);
   });
 
-  it('root .env.example contains no real secrets', () => {
+  it('root .env.example contains no real secrets and omits rate-limit disable switches (T-fix-17)', () => {
     const text = fs.readFileSync(path.resolve(__dirname, '../../../.env.example'), 'utf8');
     expect(text).not.toMatch(/supersecret/i);
+    expect(text).not.toMatch(/DISABLE_RATE_LIMIT|RATE_LIMIT_DISABLED|RATE_LIMIT_BYPASS/i);
     expect(text).toMatch(/^JWT_SECRET=\s*$/m);
     expect(text).toMatch(/^APP_ENCRYPTION_KEY=\s*$/m);
     expect(text).toMatch(/^DB_PASSWORD=\s*$/m);
     expect(text).toMatch(/^LOG_ANON_SALT=\s*$/m);
+  });
+
+  it('rejects disabling or lifting rate limits above production caps in staging or production (T-fix-17)', () => {
+    for (const envPatch of [
+      { NODE_ENV: 'production', DISABLE_RATE_LIMIT: 'true' },
+      { APP_ENV: 'staging', DISABLE_RATE_LIMIT: '1' },
+      { APP_ENV: 'production', RATE_LIMIT_DISABLED: 'true' },
+      { APP_ENV: 'staging', RATE_LIMIT_BYPASS: 'true' },
+      { NODE_ENV: 'production', RATE_LIMIT_GLOBAL_MAX: '100000' },
+      { APP_ENV: 'staging', RATE_LIMIT_AUTH_USER_MAX: '50000' },
+      { NODE_ENV: 'production', RATE_LIMIT_LOGIN_MAX: '500' },
+    ]) {
+      expect(() => parseEnv(baseEnv(envPatch))).toThrow(/rate.?limit/i);
+    }
+
+    // Defense-in-depth inside createRateLimiters if called directly without parseEnv
+    expect(() =>
+      createRateLimiters(null, { DATA_MODE: 'live', NODE_ENV: 'production', DISABLE_RATE_LIMIT: true })
+    ).toThrow(/forbidden in staging\/production/i);
+    expect(() =>
+      createRateLimiters(null, { DATA_MODE: 'live', NODE_ENV: 'development', APP_ENV: 'staging', DISABLE_RATE_LIMIT: true })
+    ).toThrow(/forbidden in staging\/production/i);
+
+    // Allowed ONLY in non-staging, non-production local dev/test harnesses
+    const devParsed = parseEnv(baseEnv({ NODE_ENV: 'test', APP_ENV: 'test', DISABLE_RATE_LIMIT: 'true' }));
+    expect(devParsed.DISABLE_RATE_LIMIT).toBe(true);
+    const limiters = createRateLimiters(null, devParsed);
+    let passed = false;
+    limiters.global({}, {}, () => { passed = true; });
+    expect(passed).toBe(true);
   });
 });
 

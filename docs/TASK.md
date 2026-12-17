@@ -349,6 +349,31 @@ Dependency spine: **T-001 → T-002 → T-003 → T-004 → (T-005, T-006) → T
   Do: add behavior tests covering uncovered error paths in `services/auth.js`, `middleware/auth.js`, `middleware/security.js`, `config/permissions.js`, `controllers/auth.js`, and `services/webauthn.js`; lift overall & security-module branch coverage meaningfully above `67.46%` and report exact per-domain-module branch coverage in Gate `G2-r1`.
   AC: all backend tests pass, security modules and overall branch coverage measurably lifted, per-domain-module branch table recorded.
 
+- [ ] **T-fix-16 Syslog end-to-end sustained latency (`NFR-PERF-04`, `p95 <= 2,000 ms`)** · M · deps T-fix-11
+  Refs: owner G3 `FEEDBACK`, NFR-PERF-04, NFR-SCALE-01, R-DB-06, R-REL-11.
+  Do: make syslog end-to-end latency (`p95 <= 2,000 ms`) part of `overall_pass` in `scripts/load-soak.js`; diagnose the 10-minute `2,000 msg/s` `p95 = 20,462 ms` spike with concrete MySQL InnoDB metrics (`innodb_buffer_pool_size`, `innodb_redo_log_capacity`, `innodb_flush_log_at_trx_commit`, `sync_binlog`, batch size, lock waits); apply safe ACID-preserving tuning; re-run the full 10-minute sustained test recording `p50`/`p95`/`p99` and final MySQL config in `DOKUMEN INFORMASI/_evidence/load-soak.json`, and document any proven ceiling honestly in `docs/ARCHITECTURE.md`.
+  AC: latency gate enforced in `load-soak.js`, full 10-minute run evidence recorded with final MySQL config and honest sustainable rate.
+
+- [x] **T-fix-17 Reject rate-limit bypass/load-harness ceilings in staging and production** · S · deps T-004, T-fix-11 — *Evidence (2026-12-17): added startup Zod fail-fast guards in `backend/src/config/env.js` rejecting `DISABLE_RATE_LIMIT`, `RATE_LIMIT_DISABLED`, `RATE_LIMIT_BYPASS`, and excessive load-harness ceilings (`RATE_LIMIT_GLOBAL_MAX > 10,000`, `RATE_LIMIT_AUTH_USER_MAX > 10,000`, `RATE_LIMIT_LOGIN_MAX > 100`) whenever `NODE_ENV` or `APP_ENV` is `staging` or `production`, plus defense-in-depth throw inside `createRateLimiters()` in `backend/src/middleware/security.js`; confirmed all disable flags remain absent from `.env.example`. Verified: BE `eslint=0`, `env.test.js` (`13/13`) + `security.test.js` (`8/8`) = `21/21` tests passed.*
+  Refs: owner G3 `FEEDBACK`, R-SEC-15, R-SEC-16, R-INF-10/11.
+  Do: enforce startup fail-fast in `backend/src/config/env.js` rejecting any rate-limit disable flag (`DISABLE_RATE_LIMIT`, `RATE_LIMIT_DISABLED`, `RATE_LIMIT_BYPASS`) and load-harness ceiling values when `APP_ENV` or `NODE_ENV` is `staging` or `production`; keep all such switches out of `.env.example`; cover with unit/integration tests.
+  AC: staging/production refuses startup if rate limiting is disabled or lifted above safe production caps; `.env.example` stays clean; tests pass.
+
+- [ ] **T-fix-18 UDP receive buffer observability: granted-size logging, Prometheus metrics & alerts** · S · deps T-202, T-fix-11
+  Refs: owner G3 `FEEDBACK`, R-OBS-03/04, R-REL-07.
+  Do: read & log `sock.getRecvBufferSize()` alongside requested 4 MB in `syslog.js` and `decoders.js` (`startFlowServer`); export Prometheus gauges (`noc_udp_recv_buffer_bytes{source,kind}`, `noc_udp_recv_buffer_shortfall{source}`) and alert rules (`NocUdpRecvBufferShortfall`, `NocUdpIngestDropsHigh`) in `infra/prometheus/rules.yml`; validate with `promtool` & tests; document Linux `net.core.rmem_max` in `DOKUMEN INFORMASI/{08,09,16}`.
+  AC: startup logs requested vs granted bytes, `/metrics` exports gauges, `promtool` validates rules, tests pass.
+
+- [ ] **T-fix-19 Raise branch coverage of `services/webauthn.js` and `controllers/auth.js` >= 85%** · M · deps T-fix-15
+  Refs: owner G3 `FEEDBACK`, R-TEST-01, R-TEST-09.
+  Do: add behavior tests for uncovered error paths in `services/webauthn.js` (expired/reused challenge, wrong origin/rpID, counter regression, malformed attestation/assertion, missing user/RP) and `controllers/auth.js` (MFA verify/register errors, malformed payloads, refresh/logout/register edge branches) lifting BOTH modules to `>= 85%` branch coverage; report full per-module coverage at GF.
+  AC: `services/webauthn.js >= 85%` branch AND `controllers/auth.js >= 85%` branch, all tests pass.
+
+- [ ] **T-fix-20 Fix remote GitHub Actions CI failures and verify green run (`BLK-02`)** · S · deps T-021, T-fix-14
+  Refs: owner G3 `FEEDBACK`, R-INF-08, BLK-02.
+  Do: fix all failures found on GitHub Actions run `49832556678` (`observability.test.js` missing git-ignored `server.crt` -> ephemeral temp cert; `redis.test.js:94` `maxmemory=0` / sub-ms ping on CI Redis; `ci.yml` gitleaks `fetch-depth: 0` + scan cleanliness), push to `origin/master`, and verify green GitHub Actions run via the public GitHub API (`actions/runs`), storing evidence in `DOKUMEN INFORMASI/_evidence/github-actions-ci.json`.
+  AC: latest `master` GitHub Actions `CI` workflow run concludes `success` via GitHub API, recorded in `TODO.md` & `BLK-02`.
+
 **GATE G2** (WORKFLOW §6) — then the checkpoint report and **STOP for owner review** (§6a).
 
 ---
