@@ -1,0 +1,149 @@
+{
+  "generated_at": "2026-12-17T07:42:23.424Z",
+  "backend_overall": {
+    "stmts_pct": 91.36,
+    "stmts_hit": 20144,
+    "stmts_total": 22049,
+    "branch_pct": 69.62,
+    "branches_hit": 3183,
+    "branches_total": 4572,
+    "funcs_pct": 89.67,
+    "funcs_hit": 521,
+    "funcs_total": 581,
+    "files_passed": 36,
+    "tests_passed": 133
+  },
+  "frontend_overall": {
+    "stmts_pct": 81.06,
+    "branch_pct": 70.29,
+    "lines_pct": 81.06,
+    "files_passed": 4,
+    "tests_passed": 19
+  },
+  "backend_by_domain_module": {
+    "src/collectors": {
+      "stmts_pct": 89.87,
+      "branch_pct": 64.06,
+      "branches": "556/868",
+      "funcs_pct": 93.26
+    },
+    "src/config": {
+      "stmts_pct": 92.7,
+      "branch_pct": 75.93,
+      "branches": "183/241",
+      "funcs_pct": 91.43
+    },
+    "src/controllers": {
+      "stmts_pct": 83.81,
+      "branch_pct": 64.38,
+      "branches": "94/146",
+      "funcs_pct": 83.05
+    },
+    "src/middleware": {
+      "stmts_pct": 100,
+      "branch_pct": 93.06,
+      "branches": "201/216",
+      "funcs_pct": 100
+    },
+    "src/models": {
+      "stmts_pct": 99.68,
+      "branch_pct": 69.78,
+      "branches": "127/182",
+      "funcs_pct": 96.55
+    },
+    "src/platform": {
+      "stmts_pct": 92.01,
+      "branch_pct": 59.9,
+      "branches": "115/192",
+      "funcs_pct": 90.32
+    },
+    "src/queue": {
+      "stmts_pct": 86.64,
+      "branch_pct": 69.35,
+      "branches": "43/62",
+      "funcs_pct": 64.52
+    },
+    "src/realtime": {
+      "stmts_pct": 85.37,
+      "branch_pct": 75.38,
+      "branches": "49/65",
+      "funcs_pct": 77.78
+    },
+    "src/routes": {
+      "stmts_pct": 89.91,
+      "branch_pct": 57.46,
+      "branches": "204/355",
+      "funcs_pct": 70.37
+    },
+    "src/services": {
+      "stmts_pct": 90.4,
+      "branch_pct": 71.07,
+      "branches": "1435/2019",
+      "funcs_pct": 93.33
+    },
+    "src/utils": {
+      "stmts_pct": 93.67,
+      "branch_pct": 77.88,
+      "branches": "176/226",
+      "funcs_pct": 92.11
+    }
+  },
+  "security_critical_modules": {
+    "src/config/permissions.js": {
+      "stmts_pct": 100,
+      "branch_pct": 100,
+      "funcs_pct": 100,
+      "branches_hit": 15,
+      "branches_total": 15
+    },
+    "src/middleware/auth.js": {
+      "stmts_pct": 100,
+      "branch_pct": 100,
+      "funcs_pct": 100,
+      "branches_hit": 55,
+      "branches_total": 55
+    },
+    "src/middleware/errorHandler.js": {
+      "stmts_pct": 100,
+      "branch_pct": 94.12,
+      "funcs_pct": 100,
+      "branches_hit": 32,
+      "branches_total": 34
+    },
+    "src/middleware/security.js": {
+      "stmts_pct": 100,
+      "branch_pct": 90.65,
+      "funcs_pct": 100,
+      "branches_hit": 97,
+      "branches_total": 107
+    },
+    "src/services/auth.js": {
+      "stmts_pct": 98.76,
+      "branch_pct": 90.91,
+      "funcs_pct": 100,
+      "branches_hit": 180,
+      "branches_total": 198
+    },
+    "src/controllers/auth.js": {
+      "stmts_pct": 97.7,
+      "branch_pct": 89.58,
+      "funcs_pct": 100,
+      "branches_hit": 43,
+      "branches_total": 48
+    },
+    "src/services/webauthn.js": {
+      "stmts_pct": 98.14,
+      "branch_pct": 91.08,
+      "funcs_pct": 100,
+      "branches_hit": 143,
+      "branches_total": 157
+    },
+    "src/config/env.js": {
+      "stmts_pct": 91.34,
+      "branch_pct": 84.78,
+      "funcs_pct": 100,
+      "branches_hit": 78,
+      "branches_total": 92
+    }
+  }
+}

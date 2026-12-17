@@ -1,0 +1,4248 @@
+{
+  "generated_at": "2026-12-17T07:42:23.523Z",
+  "project": "Network Monitoring Dashboard (NOC)",
+  "verification_scope_legend": {
+    "verified": "Proven directly via automated tests, live Compose stack, CI, or benchmarks without external hardware dependency.",
+    "simulator-only": "Proven end-to-end against Docker protocol simulators (snmpd-sim), loopback ICMP, local UDP generators, or local mock SMTP/HTTP receivers; physical LAN hardware & production external credentials tracked in BLK-04/BLK-05."
+  },
+  "counts": {
+    "rules_section_m": 42,
+    "dm_ids": 138,
+    "fr_ids": 58,
+    "defects": 20,
+    "oqs": 25,
+    "total_mapped": 283,
+    "missing": 0
+  },
+  "rules_section_m": [
+    {
+      "id": "M-01",
+      "topic": "Rate limiting",
+      "rules": "R-SEC-15",
+      "tasks": [
+        "T-012",
+        "T-fix-8",
+        "T-fix-17"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js",
+        "backend/tests/unit/env.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-02",
+      "topic": "Caching",
+      "rules": "ARCH §6 · R-API-06",
+      "tasks": [
+        "T-009",
+        "T-110"
+      ],
+      "phase": "P0/P1",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/redis.test.js",
+        "backend/tests/integration/overview.test.js"
+      ]
+    },
+    {
+      "id": "M-03",
+      "topic": "Load balancing",
+      "rules": "R-INF-06",
+      "tasks": [
+        "T-301"
+      ],
+      "phase": "P3 (conditional)",
+      "verification_scope": "verified",
+      "evidence": [
+        "docker-compose.scale.yml",
+        "infra/nginx/nginx.scale.conf",
+        "DOKUMEN INFORMASI/_evidence/p3-multi-instance.json"
+      ]
+    },
+    {
+      "id": "M-04",
+      "topic": "Reverse proxy",
+      "rules": "R-INF-05",
+      "tasks": [
+        "T-020",
+        "T-fix-5"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "infra/nginx/nginx.conf",
+        "backend/tests/integration/security.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-cleanroom/report.json"
+      ]
+    },
+    {
+      "id": "M-05",
+      "topic": "API Gateway",
+      "rules": "R-INF-07",
+      "tasks": [
+        "T-303"
+      ],
+      "phase": "P3 (decision record)",
+      "verification_scope": "verified",
+      "evidence": [
+        "docs/ARCHITECTURE.md#ADR-20",
+        "docs/TODO.md#Decision-Log"
+      ]
+    },
+    {
+      "id": "M-06",
+      "topic": "CI/CD",
+      "rules": "R-INF-08, R-INF-09",
+      "tasks": [
+        "T-021",
+        "T-207",
+        "T-fix-14",
+        "T-fix-20"
+      ],
+      "phase": "P0/P2",
+      "verification_scope": "verified",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy.yml",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json"
+      ],
+      "notes": "Remote SSH deploy target pending owner infrastructure (BLK-06); local Compose rollout/rollback + CI green verified"
+    },
+    {
+      "id": "M-07",
+      "topic": "Docker",
+      "rules": "R-INF-01…04",
+      "tasks": [
+        "T-020",
+        "T-021"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "docker-compose.yml",
+        "docker-compose.prod.yml",
+        "backend/Dockerfile",
+        "frontend/Dockerfile",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json"
+      ]
+    },
+    {
+      "id": "M-08",
+      "topic": "Kubernetes",
+      "rules": "R-INF-07",
+      "tasks": [
+        "T-302"
+      ],
+      "phase": "P3 (checklist only)",
+      "verification_scope": "verified",
+      "evidence": [
+        "docs/ARCHITECTURE.md#ADR-19",
+        "docs/TODO.md#Decision-Log"
+      ]
+    },
+    {
+      "id": "M-09",
+      "topic": "Idempotency",
+      "rules": "R-DATA-14 · R-API-03",
+      "tasks": [
+        "T-015",
+        "T-102"
+      ],
+      "phase": "P0/P1",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/queue.test.js",
+        "backend/tests/integration/icmp.test.js"
+      ]
+    },
+    {
+      "id": "M-10",
+      "topic": "N+1 Query",
+      "rules": "R-DB-08",
+      "tasks": [
+        "T-204"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/sql-audit.test.js",
+        "DOKUMEN INFORMASI/_evidence/sql-explain.json"
+      ]
+    },
+    {
+      "id": "M-11",
+      "topic": "CORS Policy",
+      "rules": "R-SEC-12",
+      "tasks": [
+        "T-012"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js"
+      ]
+    },
+    {
+      "id": "M-12",
+      "topic": "Timeouts",
+      "rules": "R-REL-01",
+      "tasks": [
+        "T-012",
+        "T-015"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/queue.test.js"
+      ]
+    },
+    {
+      "id": "M-13",
+      "topic": "SSL/TLS",
+      "rules": "R-SEC-14",
+      "tasks": [
+        "T-020",
+        "T-210"
+      ],
+      "phase": "P0/P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/observability.test.js",
+        "scripts/gen-dev-cert.sh",
+        "DOKUMEN INFORMASI/13-security-and-secrets.md"
+      ],
+      "notes": "Production CA cert pending owner domain (BLK-01); local SAN TLS 1.2/1.3 & live expiry gauge verified"
+    },
+    {
+      "id": "M-14",
+      "topic": "JWT tokens",
+      "rules": "R-SEC-04, R-SEC-05",
+      "tasks": [
+        "T-010"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/auth.test.js",
+        "backend/tests/integration/security.test.js",
+        "frontend/src/app/AuthContext.test.tsx"
+      ]
+    },
+    {
+      "id": "M-15",
+      "topic": "Deadlock & Race Condition",
+      "rules": "R-DB-06, R-REL-15",
+      "tasks": [
+        "T-103",
+        "T-204",
+        "T-fix-11",
+        "T-fix-16"
+      ],
+      "phase": "P1/P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-16",
+      "topic": "Exponential Backoff",
+      "rules": "R-REL-02",
+      "tasks": [
+        "T-015"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/queue.test.js",
+        "backend/tests/integration/redis.test.js"
+      ]
+    },
+    {
+      "id": "M-17",
+      "topic": "DDoS Mitigation",
+      "rules": "R-SEC-16",
+      "tasks": [
+        "T-020",
+        "T-012",
+        "T-fix-17"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "infra/nginx/nginx.conf",
+        "backend/tests/integration/security.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-18",
+      "topic": "Memory Leak",
+      "rules": "R-REL-06, R-REL-07",
+      "tasks": [
+        "T-205",
+        "T-fix-11"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "scripts/load-soak.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-19",
+      "topic": "Log Aggregation & Monitoring",
+      "rules": "R-OBS-01…08",
+      "tasks": [
+        "T-201",
+        "T-202",
+        "T-fix-12",
+        "T-fix-18"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/otel.test.js",
+        "backend/tests/integration/observability.test.js",
+        "DOKUMEN INFORMASI/12-observability-prometheus-grafana-loki-tempo.md"
+      ]
+    },
+    {
+      "id": "M-20",
+      "topic": "Health Check",
+      "rules": "R-REL-13",
+      "tasks": [
+        "T-014"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/resilience.test.js"
+      ]
+    },
+    {
+      "id": "M-21",
+      "topic": "Throttling",
+      "rules": "R-SEC-15 · R-REL-05",
+      "tasks": [
+        "T-012",
+        "T-102",
+        "T-121"
+      ],
+      "phase": "P0/P1",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/syslog.test.js"
+      ]
+    },
+    {
+      "id": "M-22",
+      "topic": "SQL Injection",
+      "rules": "R-SEC-10",
+      "tasks": [
+        "T-013",
+        "T-206"
+      ],
+      "phase": "P0/P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/validation.test.js"
+      ]
+    },
+    {
+      "id": "M-23",
+      "topic": "Message queue / Queue",
+      "rules": "R-REL-04",
+      "tasks": [
+        "T-015"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/queue.test.js"
+      ]
+    },
+    {
+      "id": "M-24",
+      "topic": "Variables (environment variables)",
+      "rules": "R-INF-11 · R-SEC-07",
+      "tasks": [
+        "T-004",
+        "T-fix-17"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/unit/env.test.js",
+        ".env.example",
+        "scripts/gen-secrets.sh"
+      ]
+    },
+    {
+      "id": "M-25",
+      "topic": "Distributed Transaction",
+      "rules": "R-DB-14",
+      "tasks": [
+        "T-103"
+      ],
+      "phase": "P1",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/src/queue/outbox.js",
+        "backend/tests/integration/alerts.test.js"
+      ]
+    },
+    {
+      "id": "M-26",
+      "topic": "Database Deadlock Storm",
+      "rules": "R-DB-06",
+      "tasks": [
+        "T-102",
+        "T-103",
+        "T-205",
+        "T-fix-16"
+      ],
+      "phase": "P1/P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-27",
+      "topic": "DB Connection Pool Exhaustion",
+      "rules": "R-DB-05",
+      "tasks": [
+        "T-006",
+        "T-205",
+        "T-301"
+      ],
+      "phase": "P0/P2/P3",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/database.test.js",
+        "DOKUMEN INFORMASI/_evidence/p3-multi-instance.json"
+      ]
+    },
+    {
+      "id": "M-28",
+      "topic": "JSON & Payload",
+      "rules": "R-API-02 · R-SEC-11",
+      "tasks": [
+        "T-013"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/validation.test.js",
+        "backend/tests/integration/security.test.js"
+      ]
+    },
+    {
+      "id": "M-29",
+      "topic": "Database Index Fragmentation",
+      "rules": "R-DB-09",
+      "tasks": [
+        "T-204"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/sql-audit.test.js",
+        "DOKUMEN INFORMASI/_evidence/sql-explain.json"
+      ]
+    },
+    {
+      "id": "M-30",
+      "topic": "Missing Database Indexes",
+      "rules": "R-DB-09",
+      "tasks": [
+        "T-204"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/migrations/0014-indexes-cleanup.js",
+        "backend/tests/integration/sql-audit.test.js",
+        "DOKUMEN INFORMASI/_evidence/sql-explain.json"
+      ]
+    },
+    {
+      "id": "M-31",
+      "topic": "gRPC",
+      "rules": "R-INF-07",
+      "tasks": [
+        "T-305"
+      ],
+      "phase": "P3 (not installed)",
+      "verification_scope": "verified",
+      "evidence": [
+        "docs/ARCHITECTURE.md#ADR-22",
+        "docs/TODO.md#Decision-Log"
+      ]
+    },
+    {
+      "id": "M-32",
+      "topic": "Leaked DB Connections",
+      "rules": "R-REL-06 · R-CODE-11",
+      "tasks": [
+        "T-006",
+        "T-205"
+      ],
+      "phase": "P0/P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/database.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-33",
+      "topic": "Concurrent Map Writes (cross-process shared state)",
+      "rules": "R-REL-03",
+      "tasks": [
+        "T-102",
+        "T-301"
+      ],
+      "phase": "P1",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/icmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/p3-multi-instance.json"
+      ]
+    },
+    {
+      "id": "M-34",
+      "topic": "Unchecked Type Assertions (unverified casts)",
+      "rules": "R-CODE-07",
+      "tasks": [
+        "T-013",
+        "T-019"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/validation.test.js",
+        "frontend/tsconfig.json"
+      ]
+    },
+    {
+      "id": "M-35",
+      "topic": "Hardcoded Credentials / Environment",
+      "rules": "R-SEC-07, R-BAN-07",
+      "tasks": [
+        "T-002",
+        "T-004",
+        "T-fix-12"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/secret-scan.json",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json",
+        "backend/tests/integration/observability.test.js"
+      ]
+    },
+    {
+      "id": "M-36",
+      "topic": "OOM",
+      "rules": "R-REL-09",
+      "tasks": [
+        "T-205",
+        "T-fix-11"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "docker-compose.yml",
+        "infra/prometheus/rules.yml",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-37",
+      "topic": "Disk I/O Bottleneck",
+      "rules": "R-REL-11",
+      "tasks": [
+        "T-203",
+        "T-205",
+        "T-fix-16"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/retention.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-38",
+      "topic": "TCP Port Exhaustion",
+      "rules": "R-REL-10",
+      "tasks": [
+        "T-205",
+        "T-fix-11"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-39",
+      "topic": "Disk Write Latency Spikes",
+      "rules": "R-REL-11 · R-OBS-04",
+      "tasks": [
+        "T-202",
+        "T-fix-16"
+      ],
+      "phase": "P2",
+      "verification_scope": "verified",
+      "evidence": [
+        "infra/prometheus/rules.yml",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json"
+      ]
+    },
+    {
+      "id": "M-40",
+      "topic": "WebSocket",
+      "rules": "R-API-05 · R-REL-12",
+      "tasks": [
+        "T-016",
+        "T-fix-11",
+        "T-301"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/socket.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json",
+        "DOKUMEN INFORMASI/_evidence/p3-multi-instance.json"
+      ]
+    },
+    {
+      "id": "M-41",
+      "topic": "Database seeder",
+      "rules": "R-DATA-03",
+      "tasks": [
+        "T-018",
+        "T-116"
+      ],
+      "phase": "P0/P1",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/seeder.test.js",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json"
+      ]
+    },
+    {
+      "id": "M-42",
+      "topic": "Query Builder (Sequelize QueryInterface)",
+      "rules": "R-SEC-10 · R-DB-01",
+      "tasks": [
+        "T-006"
+      ],
+      "phase": "P0",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/database.test.js",
+        "backend/tests/integration/models.test.js"
+      ]
+    }
+  ],
+  "dm_ids": [
+    {
+      "id": "SH-1",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Sidebar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-2",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-3",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-4",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-5",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-6",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-7",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-8",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/ui/primitives.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "SH-9",
+      "page": "Shell (§3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/components/shell/Topbar.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "backend/tests/integration/overview.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-01",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-02",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-03",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-04",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-05",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-06",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-07",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-08",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-09",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-10",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-11",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-12",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-13",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-14",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-15",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-16",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-17",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-18",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-19",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-20",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-21",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-22",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-23",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-24",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-25",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-26",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-27",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-28",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-29",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OV-30",
+      "page": "PG-1 Overview (§5)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/overview/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-01",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-02",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-03",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-04",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-05",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-06",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-07",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-08",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-09",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-10",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-11",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-12",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-13",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-14",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-15",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-16",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-17",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-18",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-19",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-20",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-21",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "DV-22",
+      "page": "PG-2 Devices (§6.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/devices/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg2.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-01",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-02",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-03",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-04",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-05",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-06",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-07",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-08",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-09",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-10",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-11",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-12",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-13",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-14",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-15",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "TP-16",
+      "page": "PG-3 Topology (§6.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/topology/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg3.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-01",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-02",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-03",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-04",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-05",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-06",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-07",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-08",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-09",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-10",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-11",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-12",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-13",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-14",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-15",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "LG-16",
+      "page": "PG-4 Live Logs (§7.1)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/logs/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg4.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-01",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-02",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-03",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-04",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-05",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-06",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-07",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-08",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-09",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-10",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-11",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-12",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-13",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-14",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-15",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-16",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-17",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-18",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-19",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "AL-20",
+      "page": "PG-5 Live Alerts (§7.2)",
+      "verification_scope": "simulator-only",
+      "frontend_mount": [
+        "frontend/src/pages/alerts/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg5.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-01",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-02",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-03",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-04",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-05",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-06",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-07",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-08",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-09",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-10",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-11",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-12",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-13",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-14",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-15",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-16",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-17",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-18",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-19",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-20",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-21",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-22",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-23",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-24",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "ST-25",
+      "page": "PG-6 Settings (§7.3)",
+      "verification_scope": "verified",
+      "frontend_mount": [
+        "frontend/src/pages/settings/index.tsx"
+      ],
+      "layout_box_present": true,
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    }
+  ],
+  "fr_ids": [
+    {
+      "id": "FR-SH-01",
+      "area": "Shell",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "FR-SH-02",
+      "area": "Shell",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "FR-SH-03",
+      "area": "Shell",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "FR-SH-04",
+      "area": "Shell",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/components/shell/AppShell.test.tsx",
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/socket.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "FR-OV-01",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-02",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-03",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-04",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-05",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-06",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-07",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-08",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-09",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-OV-10",
+      "area": "PG-1 Overview",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/overview/OverviewPage.test.tsx",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/aggregation.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg1.png"
+      ]
+    },
+    {
+      "id": "FR-DV-01",
+      "area": "PG-2 Devices",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-DV-02",
+      "area": "PG-2 Devices",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-DV-03",
+      "area": "PG-2 Devices",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-DV-04",
+      "area": "PG-2 Devices",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-DV-05",
+      "area": "PG-2 Devices",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-DV-06",
+      "area": "PG-2 Devices",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-TP-01",
+      "area": "PG-3 Topology",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-TP-02",
+      "area": "PG-3 Topology",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-TP-03",
+      "area": "PG-3 Topology",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-TP-04",
+      "area": "PG-3 Topology",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-TP-05",
+      "area": "PG-3 Topology",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-TP-06",
+      "area": "PG-3 Topology",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/topology.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/protocols.sim.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-01",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-02",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-03",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-04",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-05",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-06",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-LG-07",
+      "area": "PG-4 Live Logs",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-01",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-02",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-03",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-04",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-05",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-06",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-07",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-AL-08",
+      "area": "PG-5 Live Alerts",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-ST-01",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-02",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-03",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-04",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-05",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-06",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-07",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-08",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-ST-09",
+      "area": "PG-6 Settings",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx",
+        "backend/tests/integration/settings.test.js",
+        "backend/tests/integration/users.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "DOKUMEN INFORMASI/_evidence/visual/actual-pg6.png"
+      ]
+    },
+    {
+      "id": "FR-AU",
+      "area": "Cross-page Auth/MFA",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/auth.test.js",
+        "backend/tests/integration/webauthn.test.js",
+        "backend/tests/integration/rbac.test.js",
+        "frontend/src/app/AuthContext.test.tsx"
+      ]
+    },
+    {
+      "id": "FR-RT",
+      "area": "Cross-page Real-time",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/socket.test.js",
+        "DOKUMEN INFORMASI/_evidence/load-soak.json",
+        "DOKUMEN INFORMASI/_evidence/p3-multi-instance.json"
+      ]
+    },
+    {
+      "id": "FR-DM",
+      "area": "Cross-page DEMO/LIVE Isolation",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/seeder.test.js",
+        "backend/tests/integration/resilience.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-cleanroom/report.json",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ]
+    },
+    {
+      "id": "FR-CL",
+      "area": "Cross-page Collectors (5 protocols)",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "backend/tests/integration/protocols.sim.test.js",
+        "backend/tests/integration/icmp.test.js",
+        "backend/tests/integration/snmp.test.js",
+        "backend/tests/integration/syslog.test.js",
+        "backend/tests/integration/flows.test.js",
+        "backend/tests/integration/discovery.test.js"
+      ],
+      "notes": "Physical LAN hardware validation tracked in BLK-05"
+    },
+    {
+      "id": "FR-AE",
+      "area": "Cross-page Alert Engine & Notifier",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "backend/tests/integration/alerts.test.js",
+        "DOKUMEN INFORMASI/_evidence/uat-live-sim/report.json"
+      ],
+      "notes": "Production SMTP/Slack/PagerDuty credentials tracked in BLK-04"
+    },
+    {
+      "id": "FR-EX",
+      "area": "Cross-page Exports & Snapshot",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/inventory.test.js",
+        "backend/tests/integration/logs.test.js",
+        "backend/tests/integration/overview.test.js",
+        "backend/tests/integration/security.test.js"
+      ]
+    },
+    {
+      "id": "FR-RE",
+      "area": "Cross-page Retention & Archive",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/retention.test.js",
+        "backend/tests/integration/aggregation.test.js"
+      ]
+    },
+    {
+      "id": "FR-PL",
+      "area": "Cross-page Platform/Health/Obs/Backup",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/health.test.js",
+        "backend/tests/integration/observability.test.js",
+        "backend/tests/integration/otel.test.js",
+        "DOKUMEN INFORMASI/_evidence/backup-restore-drill.json"
+      ]
+    }
+  ],
+  "defects": [
+    {
+      "id": "D-01",
+      "summary": "14,943 node_modules files committed",
+      "fix_task": "T-002",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json",
+        "DOKUMEN INFORMASI/_evidence/secret-scan.json"
+      ]
+    },
+    {
+      "id": "D-02",
+      "summary": "backend/.env committed with root/supersecret",
+      "fix_task": "T-002, T-004",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/unit/env.test.js",
+        "scripts/gen-secrets.sh",
+        "DOKUMEN INFORMASI/_evidence/secret-scan.json"
+      ]
+    },
+    {
+      "id": "D-03",
+      "summary": "startMonitoring() never called",
+      "fix_task": "T-102",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/worker.js",
+        "backend/tests/integration/icmp.test.js"
+      ]
+    },
+    {
+      "id": "D-04",
+      "summary": "deviceController stubs with hardcoded data",
+      "fix_task": "T-101",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/inventory.test.js"
+      ]
+    },
+    {
+      "id": "D-05",
+      "summary": "GET /api/devices unauthenticated",
+      "fix_task": "T-011",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/rbac.test.js",
+        "backend/tests/integration/security.test.js"
+      ]
+    },
+    {
+      "id": "D-06",
+      "summary": "Register accepts role from body",
+      "fix_task": "T-010",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/auth.test.js"
+      ]
+    },
+    {
+      "id": "D-07",
+      "summary": "protect logs Authorization header; null-user crash",
+      "fix_task": "T-005, T-011",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/unit/logger.test.js",
+        "backend/tests/integration/rbac.test.js"
+      ]
+    },
+    {
+      "id": "D-08",
+      "summary": "wildcard CORS, no Helmet/rate limit/body limit",
+      "fix_task": "T-012",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js"
+      ]
+    },
+    {
+      "id": "D-09",
+      "summary": "Pino always pretty (not JSON)",
+      "fix_task": "T-005",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/unit/logger.test.js"
+      ]
+    },
+    {
+      "id": "D-10",
+      "summary": "Dockerfiles Node 18, root, no healthcheck/.dockerignore",
+      "fix_task": "T-020",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/Dockerfile",
+        "frontend/Dockerfile",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json"
+      ]
+    },
+    {
+      "id": "D-11",
+      "summary": "compose MYSQL_USER=root, obsolete version, DB port published, VITE env",
+      "fix_task": "T-020",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "docker-compose.yml",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json"
+      ]
+    },
+    {
+      "id": "D-12",
+      "summary": "no migrations/pool; root DB user, empty password",
+      "fix_task": "T-006",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/database.test.js",
+        "backend/tests/integration/models.test.js"
+      ]
+    },
+    {
+      "id": "D-13",
+      "summary": "in-memory Map for device status",
+      "fix_task": "T-102",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/icmp.test.js",
+        "DOKUMEN INFORMASI/_evidence/p3-multi-instance.json"
+      ]
+    },
+    {
+      "id": "D-14",
+      "summary": "device FK cascades from users; per-user scoping",
+      "fix_task": "T-007, T-101",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/migrations/0003-inventory.js",
+        "backend/tests/integration/inventory.test.js"
+      ]
+    },
+    {
+      "id": "D-15",
+      "summary": "frontend single page, no router, duplicates, localStorage token",
+      "fix_task": "T-002, T-019, T-120",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/App.tsx",
+        "frontend/src/app/AuthContext.test.tsx",
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "D-16",
+      "summary": "dev deps in dependencies, no tests, no lockfile discipline",
+      "fix_task": "T-003, T-021",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/package.json",
+        "frontend/package.json",
+        "DOKUMEN INFORMASI/_evidence/github-actions-ci.json"
+      ]
+    },
+    {
+      "id": "D-17",
+      "summary": "README claims features that do not run",
+      "fix_task": "T-904",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "D-18",
+      "summary": "raw error.message returned to clients",
+      "fix_task": "T-012",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/security.test.js"
+      ]
+    },
+    {
+      "id": "D-19",
+      "summary": "validation only on 3 routes; no body schemas",
+      "fix_task": "T-013",
+      "status": "fixed",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/validation.test.js"
+      ]
+    },
+    {
+      "id": "D-20",
+      "summary": "secrets in public git history",
+      "fix_task": "T-002",
+      "status": "mitigated (OQ-19 no rewrite; rotated + gitleaks clean)",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/secret-scan.json",
+        "DOKUMEN INFORMASI/13-security-and-secrets.md"
+      ]
+    }
+  ],
+  "oqs": [
+    {
+      "id": "OQ-01",
+      "decision": "Restyled LoginPage; public registration off; Register removed",
+      "implementation": "frontend/src/pages/LoginPage.tsx",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/auth.test.js"
+      ]
+    },
+    {
+      "id": "OQ-02",
+      "decision": "Composite Network Health formula (configurable weights)",
+      "implementation": "backend/src/utils/metrics.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/unit/metrics.test.js"
+      ]
+    },
+    {
+      "id": "OQ-03",
+      "decision": "Security Gateway counted under Servers chip (8+24+18+8=58)",
+      "implementation": "backend/src/services/inventory.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/inventory.test.js"
+      ]
+    },
+    {
+      "id": "OQ-04",
+      "decision": "Control Plane CPU = host; Telemetry Buffer = Redis memory",
+      "implementation": "backend/src/routes/overview.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/overview.test.js"
+      ]
+    },
+    {
+      "id": "OQ-05",
+      "decision": "Snapshot Report = JSON + print view",
+      "implementation": "backend/src/routes/overview.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/overview.test.js"
+      ]
+    },
+    {
+      "id": "OQ-06",
+      "decision": "Raw NetFlow Diagnostics drawer on PG-3 Topology (TP-15)",
+      "implementation": "frontend/src/pages/topology/TopologyPage.tsx",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "backend/tests/integration/flows.test.js"
+      ]
+    },
+    {
+      "id": "OQ-07",
+      "decision": "Heartbeat Interval = realtime flush + collector heartbeat",
+      "implementation": "backend/src/services/settings.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/settings.test.js"
+      ]
+    },
+    {
+      "id": "OQ-08",
+      "decision": "Edge Threat Filter = Not Configured until security source exists",
+      "implementation": "backend/src/routes/overview.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/resilience.test.js"
+      ]
+    },
+    {
+      "id": "OQ-09",
+      "decision": "Authorization dialog required on Add Subnet/Device (R-SEC-18)",
+      "implementation": "frontend/src/pages/devices/DeviceModal.tsx",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx"
+      ]
+    },
+    {
+      "id": "OQ-10",
+      "decision": "FIDO2 WebAuthn MFA in P2; honest NOT ENFORCED until enrolled & enabled",
+      "implementation": "backend/src/services/webauthn.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/webauthn.test.js"
+      ]
+    },
+    {
+      "id": "OQ-11",
+      "decision": "Grafana Tempo tracing backend in observability profile; cleanly toggleable",
+      "implementation": "backend/src/platform/otel.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/otel.test.js"
+      ]
+    },
+    {
+      "id": "OQ-12",
+      "decision": "Self-hosted Space Grotesk, JetBrains Mono, Material Symbols Outlined",
+      "implementation": "frontend/src/main.tsx",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    },
+    {
+      "id": "OQ-13",
+      "decision": "Minimal Device Details drawer (UA-6)",
+      "implementation": "frontend/src/pages/devices/DeviceDrawer.tsx",
+      "verification_scope": "verified",
+      "evidence": [
+        "frontend/src/pages/pages.test.tsx"
+      ]
+    },
+    {
+      "id": "OQ-14",
+      "decision": "Honest HMAC-SHA256 policy checksum wording (no false HSM claim)",
+      "implementation": "backend/src/services/settings.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/settings.test.js"
+      ]
+    },
+    {
+      "id": "OQ-15",
+      "decision": "4-role RBAC (admin, operator, triage, user read-only default)",
+      "implementation": "backend/src/config/permissions.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/rbac.test.js"
+      ]
+    },
+    {
+      "id": "OQ-16",
+      "decision": "Escalate in Logs Inspector + automatic SLA escalation",
+      "implementation": "backend/src/services/logs.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/logs.test.js"
+      ]
+    },
+    {
+      "id": "OQ-17",
+      "decision": "Local NDJSON.gz cold archive + optional AWS SigV4 S3-compatible uploader",
+      "implementation": "backend/src/services/retention.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/retention.test.js"
+      ]
+    },
+    {
+      "id": "OQ-18",
+      "decision": "Email channel shows Not Configured until SMTP env provided",
+      "implementation": "backend/src/services/notifier.js",
+      "verification_scope": "simulator-only",
+      "evidence": [
+        "backend/tests/integration/alerts.test.js"
+      ]
+    },
+    {
+      "id": "OQ-19",
+      "decision": "No git history rewrite; secrets rotated and removed from HEAD",
+      "implementation": "scripts/gen-secrets.sh",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/secret-scan.json"
+      ]
+    },
+    {
+      "id": "OQ-20",
+      "decision": "Vitest 2.1.9 confirmed for both backend and frontend",
+      "implementation": "backend/vitest.config.mjs",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/gf-coverage.json"
+      ]
+    },
+    {
+      "id": "OQ-21",
+      "decision": "Deterministic DEMO replay ticker with DEMO badge",
+      "implementation": "backend/seeders/demo.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/seeder.test.js"
+      ]
+    },
+    {
+      "id": "OQ-22",
+      "decision": "Alert History reachable via Active/History toggle (UA-13)",
+      "implementation": "frontend/src/pages/alerts/AlertsPage.tsx",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/alerts.test.js"
+      ]
+    },
+    {
+      "id": "OQ-23",
+      "decision": "Zod for bodies/env/sockets/frontend; express-validator for params/query/headers",
+      "implementation": "backend/src/middleware/validate.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/validation.test.js"
+      ]
+    },
+    {
+      "id": "OQ-24",
+      "decision": "Pino warn+ app logs persisted to EventLogs (source_type=application)",
+      "implementation": "backend/src/services/logs.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "backend/tests/integration/logs.test.js"
+      ]
+    },
+    {
+      "id": "OQ-25",
+      "decision": "Exact DESIGN §1 PNG filenames in docs/DESIGN MASTER/",
+      "implementation": "scripts/visual-diff.js",
+      "verification_scope": "verified",
+      "evidence": [
+        "DOKUMEN INFORMASI/_evidence/visual/report.json"
+      ]
+    }
+  ]
+}

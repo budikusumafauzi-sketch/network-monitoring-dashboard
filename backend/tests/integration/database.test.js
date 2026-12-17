@@ -19,8 +19,20 @@ function runSequelize(args, extraEnv = {}) {
 describe('integration: database layer & core migrations M-001..M-004, M-013 (R-DB-01..05, R-DB-11)', () => {
   afterAll(async () => {
     await closeSequelize();
+    // Restore deterministic DEMO + LIVE initial seed after destructive undo:all tests so
+    // downstream suites never suffer order-dependent empty-DB failures (R-TEST-11).
+    execFileSync(process.execPath, [path.join(BACKEND_DIR, 'seeders/run.js'), 'demo'], {
+      cwd: BACKEND_DIR,
+      env: { ...process.env, DATA_MODE: 'demo' },
+      stdio: 'pipe',
+    });
+    execFileSync(process.execPath, [path.join(BACKEND_DIR, 'seeders/run.js'), 'init'], {
+      cwd: BACKEND_DIR,
+      env: { ...process.env, DATA_MODE: 'live' },
+      stdio: 'pipe',
+    });
     resetEnvCache();
-  });
+  }, 60000);
 
   it('connects as non-root app user with UTC session timezone and pool stats', async () => {
     resetEnvCache();
