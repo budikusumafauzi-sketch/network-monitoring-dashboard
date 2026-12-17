@@ -42,13 +42,12 @@ In **PG-6 Settings** or via API (`POST /api/v1/credentials` as `operator`/`admin
 ```json
 {
   "name": "Core-SNMPv3-RO",
-  "protocol": "snmpv3",
   "username": "noc_ro",
   "security_level": "authPriv",
   "auth_protocol": "sha256",
-  "auth_passphrase": "<your-strong-auth-pass>",
+  "auth_key": "<your-strong-auth-pass>",
   "priv_protocol": "aes",
-  "priv_passphrase": "<your-strong-priv-pass>"
+  "priv_key": "<your-strong-priv-pass>"
 }
 ```
 

@@ -32,7 +32,8 @@ In **PG-6 Settings → Monitored Subnets** (or `POST /api/v1/subnets` as `operat
   "label": "Core Lab VLAN 30",
   "discovery_enabled": true,
   "credential_profile_id": 1,
-  "authorization_statement": "Authorized by network owner on 2026-12-17 for lab NOC monitoring"
+  "authorized": true,
+  "authorization_note": "Authorized by network owner on 2026-12-17 for lab NOC monitoring"
 }
 ```
 

@@ -1,0 +1,67 @@
+{
+  "verified_at": "2026-12-17T07:17:37.197Z",
+  "base_url": "https://localhost",
+  "procedure": "Clean-room git clone into fresh temp dir following ONLY DOKUMEN INFORMASI/01-application-access.md and 14-demo-vs-live-mode.md (scripts/gen-secrets.sh -> scripts/gen-dev-cert.sh -> docker compose -p noc-cleanroom --profile demo up -d --build)",
+  "bug_caught_and_fixed": "First Windows clean-room clone checked out infra/mysql/init/01-init-users.sh with CRLF (core.autocrlf=true), causing MySQL init failure ('env: bash\\r: No such file or directory'). Fixed permanently via root .gitattributes (*.sh text eol=lf) + raising MySQL cold start_period from 25s to 45s (commit 5d425c1). Re-run verified INIT_SH_HAS_CR=False and clean 200 NOMINAL boot.",
+  "pages": [
+    {
+      "key": "pg1",
+      "path": "/",
+      "expected_heading_rendered": "GLOBAL OPERATIONS CONSOLE",
+      "verified_visually_and_dom": true,
+      "demo_badge_visible": true,
+      "storage": { "localStorage": 0, "sessionStorage": 0 },
+      "screenshot": "DOKUMEN INFORMASI/_evidence/uat-cleanroom/pg1.png"
+    },
+    {
+      "key": "pg2",
+      "path": "/devices",
+      "expected_heading_rendered": "Core-Router-01",
+      "verified_visually_and_dom": true,
+      "demo_badge_visible": true,
+      "storage": { "localStorage": 0, "sessionStorage": 0 },
+      "screenshot": "DOKUMEN INFORMASI/_evidence/uat-cleanroom/pg2.png"
+    },
+    {
+      "key": "pg3",
+      "path": "/topology",
+      "expected_heading_rendered": "Topology Matrix",
+      "verified_visually_and_dom": true,
+      "demo_badge_visible": true,
+      "storage": { "localStorage": 0, "sessionStorage": 0 },
+      "screenshot": "DOKUMEN INFORMASI/_evidence/uat-cleanroom/pg3.png"
+    },
+    {
+      "key": "pg4",
+      "path": "/logs",
+      "expected_heading_rendered": "Real-Time Ingestion Velocity",
+      "verified_visually_and_dom": true,
+      "demo_badge_visible": true,
+      "storage": { "localStorage": 0, "sessionStorage": 0 },
+      "screenshot": "DOKUMEN INFORMASI/_evidence/uat-cleanroom/pg4.png"
+    },
+    {
+      "key": "pg5",
+      "path": "/alerts",
+      "expected_heading_rendered": "Triggered Incidents",
+      "verified_visually_and_dom": true,
+      "demo_badge_visible": true,
+      "storage": { "localStorage": 0, "sessionStorage": 0 },
+      "screenshot": "DOKUMEN INFORMASI/_evidence/uat-cleanroom/pg5.png"
+    },
+    {
+      "key": "pg6",
+      "path": "/settings",
+      "expected_heading_rendered": "CONFIGURATION CONSOLE",
+      "verified_visually_and_dom": true,
+      "demo_badge_visible": true,
+      "storage": { "localStorage": 0, "sessionStorage": 0 },
+      "screenshot": "DOKUMEN INFORMASI/_evidence/uat-cleanroom/pg6.png"
+    }
+  ],
+  "pre_login_expected_401_on_refresh": 1,
+  "post_login_console_errors": [],
+  "page_errors": [],
+  "main_stack_restored_status": 200,
+  "pass": true
+}

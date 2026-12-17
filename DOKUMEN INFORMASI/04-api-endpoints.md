@@ -59,11 +59,11 @@ Lists every HTTP endpoint exposed by the backend (`backend/app.js` and `backend/
 | `GET` | `/api/v1/devices/summary` | `view` | — | Device chip counts by type/status |
 | `GET` | `/api/v1/devices/export` | `export` | `format=csv\|json`, filters | Formula-neutralized CSV / JSON inventory export |
 | `GET` | `/api/v1/devices/:id` | `view` | `:id` | Single device detail drawer payload (interfaces, metrics, alerts, events) |
-| `POST` | `/api/v1/devices` | `devices:write` | `{name, ip_address, device_type, authorization_statement, ...}` | Creates monitored device (requires `R-SEC-18` authorization statement) |
+| `POST` | `/api/v1/devices` | `devices:write` | `{name, ip_address, device_type, authorization_note?, ...}` | Creates monitored device (`R-SEC-18`) |
 | `PATCH` / `PUT` | `/api/v1/devices/:id` | `devices:write` | Device fields | Updates device configuration |
 | `DELETE` | `/api/v1/devices/:id` | `devices:delete` (`admin`) | `:id` | Removes device (`200`) |
 | `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/credentials` (`/:id`) | `credentials:write` | SNMPv3 `authPriv` profile | Encrypted AES-256-GCM credential CRUD (secrets never returned) |
-| `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/subnets` (`/:id`) | `view` / `subnets:write` | `{cidr, authorization_statement, discovery_enabled, credential_profile_id?}` | Authorized monitored subnet CRUD (`R-SEC-18`) |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/v1/subnets` (`/:id`) | `view` / `subnets:write` | `{cidr, authorized: true, authorization_note, discovery_enabled, credential_profile_id?}` | Authorized monitored subnet CRUD (`R-SEC-18`) |
 | `POST` | `/api/v1/subnets/:id/discover` | `discovery:run` | `:id` | Enqueues immediate bounded ICMP+SNMPv3 subnet sweep (`T-121`) |
 | `GET` | `/api/v1/groups` | `view` | — | Lists device groups |
 

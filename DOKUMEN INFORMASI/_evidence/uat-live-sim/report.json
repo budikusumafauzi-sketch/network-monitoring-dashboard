@@ -1,0 +1,95 @@
+{
+  "verified_at": "2026-12-17T07:29:28.265Z",
+  "data_mode": "live",
+  "verification_scope": "simulator-only",
+  "simulator": "127.0.0.1:11161",
+  "empty_state": {
+    "db_counts": {
+      "devices": 0,
+      "events": 0,
+      "alerts": 0,
+      "demo_users": 0
+    },
+    "demo_badge_absent": true,
+    "no_dummy_core_router": true,
+    "honest_live_mode": true,
+    "mfa_honest_not_enforced": true
+  },
+  "configured_in_settings": {
+    "credential_id": 5,
+    "subnet_id": 5,
+    "webhook_channel_id": 9,
+    "email_channel_id": 10,
+    "devices": [
+      "sim-core-rtr-01",
+      "sim-peer-sw-01"
+    ]
+  },
+  "live_telemetry": {
+    "icmp_sim_status": "up",
+    "icmp_sim_rtt_ms": 1,
+    "snmp_capabilities": {
+      "icmp": "ok",
+      "snmp": "ok",
+      "cpu": "ok",
+      "memory": "ok",
+      "lldp": "ok",
+      "cdp": "unsupported",
+      "bgp": "unsupported",
+      "ospf": "unsupported",
+      "tcp": "ok",
+      "flows": "not_configured",
+      "probed_at": "2026-12-17T07:29:39.313Z"
+    },
+    "snmp_interfaces_discovered": 2,
+    "snmp_counters_written": 1,
+    "interface_metrics_rows": 1,
+    "topology_walked": 1,
+    "topology_links_discovered": 1,
+    "syslog_events_ingested": 3,
+    "devices_in_pg2": [
+      {
+        "name": "sim-core-rtr-01",
+        "ip": "127.0.0.1"
+      },
+      {
+        "name": "sim-peer-sw-01",
+        "ip": "198.51.100.254"
+      }
+    ]
+  },
+  "down_alert_delivery": {
+    "alert_id": 1,
+    "alert_severity": "critical",
+    "alert_status": "open",
+    "alerts_visible_in_pg5": 1,
+    "webhook_delivery": {
+      "ok": true,
+      "status": "sent",
+      "httpStatus": 200,
+      "deliveryKey": "uat-wh-1"
+    },
+    "webhook_received_count": 1,
+    "webhook_hmac_valid": true,
+    "smtp_delivery": {
+      "ok": true,
+      "status": "sent",
+      "messageId": "<1d2a8d7c-1810-d326-3df2-c4b7363b027d@localhost.test>",
+      "deliveryKey": "uat-email-1"
+    },
+    "smtp_received_count": 1
+  },
+  "screenshots": {
+    "empty_pg1": "DOKUMEN INFORMASI/_evidence/uat-live-sim/empty_pg1.png",
+    "empty_pg2": "DOKUMEN INFORMASI/_evidence/uat-live-sim/empty_pg2.png",
+    "empty_pg5": "DOKUMEN INFORMASI/_evidence/uat-live-sim/empty_pg5.png",
+    "empty_pg6": "DOKUMEN INFORMASI/_evidence/uat-live-sim/empty_pg6.png",
+    "live_pg1_overview": "DOKUMEN INFORMASI/_evidence/uat-live-sim/live_pg1_overview.png",
+    "live_pg2_devices": "DOKUMEN INFORMASI/_evidence/uat-live-sim/live_pg2_devices.png",
+    "live_pg3_topology": "DOKUMEN INFORMASI/_evidence/uat-live-sim/live_pg3_topology.png",
+    "live_pg4_logs": "DOKUMEN INFORMASI/_evidence/uat-live-sim/live_pg4_logs.png",
+    "live_pg5_down_alert": "DOKUMEN INFORMASI/_evidence/uat-live-sim/live_pg5_down_alert.png",
+    "live_pg6_settings": "DOKUMEN INFORMASI/_evidence/uat-live-sim/live_pg6_settings.png"
+  },
+  "pass": true
+}
