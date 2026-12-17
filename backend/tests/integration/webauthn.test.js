@@ -13,6 +13,9 @@ const authService = require('../../src/services/auth');
 const {
   resolveRpConfig,
   getMfaPolicyStatus,
+  isMfaChallengeRequired,
+  assertEnforcedAdminRemains,
+  beginRegistration,
   beginAuthentication,
   finishRegistration,
   verifyAuthentication,
@@ -67,18 +70,24 @@ function createSoftwareAuthenticator(rpId = 'localhost', origin = 'https://local
     [cborInt(-3), cborBytes(y)],
   ]);
 
-  function makeAttestation(challenge) {
+  function makeAttestation(challenge, opts = {}) {
     const clientData = Buffer.from(
-      JSON.stringify({ type: 'webauthn.create', challenge, origin, crossOrigin: false }),
+      JSON.stringify({
+        type: opts.type || 'webauthn.create',
+        challenge,
+        origin: opts.origin || origin,
+        crossOrigin: false,
+      }),
       'utf8'
     );
     const flags = Buffer.from([0x45]); // UP (0x01) | UV (0x04) | AT (0x40)
     const signCount = Buffer.alloc(4);
-    signCount.writeUInt32BE(0, 0);
+    signCount.writeUInt32BE(opts.initialCounter ?? 0, 0);
     const aaguid = Buffer.alloc(16, 0);
     const credIdLen = Buffer.alloc(2);
     credIdLen.writeUInt16BE(credentialId.length, 0);
-    const authData = Buffer.concat([rpIdHash, flags, signCount, aaguid, credIdLen, credentialId, cosePublicKey]);
+    const useRpHash = opts.rpId ? crypto.createHash('sha256').update(opts.rpId).digest() : rpIdHash;
+    const authData = Buffer.concat([useRpHash, flags, signCount, aaguid, credIdLen, credentialId, cosePublicKey]);
     const attObj = cborMap([
       [cborText('fmt'), cborText('none')],
       [cborText('attStmt'), cborMap([])],
@@ -90,27 +99,36 @@ function createSoftwareAuthenticator(rpId = 'localhost', origin = 'https://local
       type: 'public-key',
       response: {
         clientDataJSON: clientData.toString('base64url'),
-        attestationObject: attObj.toString('base64url'),
-        transports: ['internal'],
+        attestationObject: opts.corruptAttestation ? 'AAAA_NOT_CBOR' : attObj.toString('base64url'),
+        ...(opts.omitTransports ? {} : { transports: ['internal'] }),
       },
       clientExtensionResults: {},
     };
   }
 
-  function makeAssertion(challenge, counter) {
+  function makeAssertion(challenge, counter, opts = {}) {
     const clientData = Buffer.from(
-      JSON.stringify({ type: 'webauthn.get', challenge, origin, crossOrigin: false }),
+      JSON.stringify({
+        type: opts.type || 'webauthn.get',
+        challenge,
+        origin: opts.origin || origin,
+        crossOrigin: false,
+      }),
       'utf8'
     );
     const flags = Buffer.from([0x05]); // UP (0x01) | UV (0x04)
     const signCount = Buffer.alloc(4);
     signCount.writeUInt32BE(counter, 0);
-    const authData = Buffer.concat([rpIdHash, flags, signCount]);
+    const useRpHash = opts.rpId ? crypto.createHash('sha256').update(opts.rpId).digest() : rpIdHash;
+    const authData = Buffer.concat([useRpHash, flags, signCount]);
     const clientDataHash = crypto.createHash('sha256').update(clientData).digest();
     const signature = crypto.sign('sha256', Buffer.concat([authData, clientDataHash]), privateKey);
+    if (opts.tamperSignature && signature.length > 4) {
+      signature[signature.length - 1] ^= 0xff;
+    }
     return {
-      id: credIdB64,
-      rawId: credIdB64,
+      id: opts.credId || credIdB64,
+      rawId: opts.credId || credIdB64,
       type: 'public-key',
       response: {
         clientDataJSON: clientData.toString('base64url'),
@@ -126,7 +144,7 @@ function createSoftwareAuthenticator(rpId = 'localhost', origin = 'https://local
 
 describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay protection', () => {
   const baseEnv = getEnv();
-  const env = { ...baseEnv, COOKIE_SECURE: false, LOG_LEVEL: 'error', CORS_ORIGINS: 'https://localhost' };
+  const env = { ...baseEnv, COOKIE_SECURE: false, LOG_LEVEL: 'error', CORS_ORIGINS: 'https://localhost', RATE_LIMIT_LOGIN_MAX: 50 };
   const sequelize = getSequelize(env);
   const models = getModels(sequelize);
   const redis = getRedis(env);
@@ -542,5 +560,334 @@ describe('T-208 FIDO2 MFA (WebAuthn) ceremonies, ST-18 honest status, and replay
     expect(del404.status).toBe(404);
     await expect(deleteUserCredential({ models }, testUser, 9999999)).rejects.toMatchObject({ status: 404 });
     await expect(adminResetUserMfa({ models }, 9999999, testUser)).rejects.toMatchObject({ status: 404 });
+  });
+
+  test('T-fix-19: rejects expired/reused challenges, wrong origin/rpID, counter regression, malformed attestation/assertion, and covers auth controller error paths >= 85%', async () => {
+    const rlKeys = await redis.keys(`${env.DATA_MODE}:rl:*`);
+    if (rlKeys.length) await redis.del(...rlKeys);
+
+    await models.WebAuthnCredential.destroy({ where: { user_id: testUser.id } });
+    await models.SystemSetting.upsert({
+      setting_key: 'security.mfa_enforced',
+      value: false,
+      schema_version: 1,
+      updated_at: new Date(),
+    });
+
+    const loginRes = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    const token = loginRes.body.access_token;
+    const authn = createSoftwareAuthenticator('localhost', 'https://localhost');
+
+    // 1. Expired registration challenge (evicted from Redis before verify) -> 400 MFA_CHALLENGE_INVALID
+    const expRegOpts = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    await redis.del(`${env.DATA_MODE}:mfa:chal:${expRegOpts.body.challenge_token}`);
+    const expRegRes = await request(app)
+      .post('/api/auth/mfa/register/verify')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        challenge_token: expRegOpts.body.challenge_token,
+        response: authn.makeAttestation(expRegOpts.body.options.challenge),
+      });
+    expect(expRegRes.status).toBe(400);
+    expect(expRegRes.body.code).toBe('MFA_CHALLENGE_INVALID');
+
+    // 2. Wrong origin during registration -> 400 MFA_VERIFICATION_FAILED
+    const wrongOrigReg = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    const wrongOrigRes = await request(app)
+      .post('/api/auth/mfa/register/verify')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        challenge_token: wrongOrigReg.body.challenge_token,
+        response: authn.makeAttestation(wrongOrigReg.body.options.challenge, { origin: 'https://evil.attacker.test' }),
+      });
+    expect(wrongOrigRes.status).toBe(400);
+    expect(wrongOrigRes.body.code).toBe('MFA_VERIFICATION_FAILED');
+
+    // 3. Wrong rpID during registration -> 400 MFA_VERIFICATION_FAILED
+    const wrongRpReg = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    const wrongRpRes = await request(app)
+      .post('/api/auth/mfa/register/verify')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        challenge_token: wrongRpReg.body.challenge_token,
+        response: authn.makeAttestation(wrongRpReg.body.options.challenge, { rpId: 'evil.example' }),
+      });
+    expect(wrongRpRes.status).toBe(400);
+    expect(wrongRpRes.body.code).toBe('MFA_VERIFICATION_FAILED');
+
+    // 4. Malformed CBOR attestationObject & wrong clientData type -> 400 MFA_VERIFICATION_FAILED
+    const badCborReg = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    const badCborRes = await request(app)
+      .post('/api/auth/mfa/register/verify')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        challenge_token: badCborReg.body.challenge_token,
+        response: authn.makeAttestation(badCborReg.body.options.challenge, { corruptAttestation: true }),
+      });
+    expect(badCborRes.status).toBe(400);
+
+    const badTypeReg = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    const badTypeRes = await request(app)
+      .post('/api/auth/mfa/register/verify')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        challenge_token: badTypeReg.body.challenge_token,
+        response: authn.makeAttestation(badTypeReg.body.options.challenge, { type: 'webauthn.get' }),
+      });
+    expect(badTypeRes.status).toBe(400);
+
+    // 5. Cross-user registration challenge hijacking -> 400 MFA_CHALLENGE_INVALID
+    const hijackReg = await request(app).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`).expect(200);
+    await expect(
+      finishRegistration(
+        { models, redis, env },
+        { ...testUser.toJSON(), id: Number(testUser.id) + 99999 },
+        { challenge_token: hijackReg.body.challenge_token, response: authn.makeAttestation(hijackReg.body.options.challenge) }
+      )
+    ).rejects.toMatchObject({ status: 400, code: 'MFA_CHALLENGE_INVALID' });
+
+    // 6. Register legitimately (with blank label -> defaults to 'FIDO2 Security Key' & omitted transports -> [])
+    // and verify registration challenge reuse fails 400
+    const goodReg = await beginRegistration(
+      { models, redis, env },
+      { id: testUser.id, email: testUser.email, username: testUser.username, display_name: '' }
+    );
+    const enrolled = await finishRegistration(
+      { models, redis, env },
+      testUser,
+      {
+        challenge_token: goodReg.challenge_token,
+        label: '   ',
+        response: authn.makeAttestation(goodReg.options.challenge, { omitTransports: true }),
+      },
+      { ip: '127.0.0.1', userAgent: 'vitest-fido2', requestId: 'req-reg-1' }
+    );
+    expect(enrolled.label).toBe('FIDO2 Security Key');
+    expect(enrolled.transports).toEqual([]);
+
+    await expect(
+      finishRegistration(
+        { models, redis, env },
+        testUser,
+        { challenge_token: goodReg.challenge_token, response: authn.makeAttestation(goodReg.options.challenge) }
+      )
+    ).rejects.toMatchObject({ status: 400, code: 'MFA_CHALLENGE_INVALID' });
+
+    // Enable MFA enforcement so login triggers real WebAuthn auth challenges
+    await request(app)
+      .put('/api/v1/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ 'security.mfa_enforced': true })
+      .expect(200);
+
+    // 7. Stateless zero-counter passkey assertion (stored=0, new=0) succeeds, then counter=5 succeeds
+    const zeroChal = await beginAuthentication({ models, redis, env }, testUser);
+    const zeroOk = await verifyAuthentication(
+      { models, redis, env },
+      { challenge_token: zeroChal.challenge_token, response: authn.makeAssertion(zeroChal.options.challenge, 0) },
+      { ip: '127.0.0.1', userAgent: 'vitest-fido2', requestId: 'req-auth-0' }
+    );
+    expect(zeroOk.user.id).toBe(testUser.id);
+
+    const step5 = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    await request(app)
+      .post('/api/auth/mfa/authenticate/verify')
+      .send({ challenge_token: step5.body.challenge_token, response: authn.makeAssertion(step5.body.options.challenge, 5) })
+      .expect(200);
+
+    // 8. Counter regression (newCounter=3 < storedCounter=5) -> 401
+    const regStep = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    const regFail = await request(app)
+      .post('/api/auth/mfa/authenticate/verify')
+      .send({ challenge_token: regStep.body.challenge_token, response: authn.makeAssertion(regStep.body.options.challenge, 3) });
+    expect(regFail.status).toBe(401);
+
+    // 9. Wrong origin on authentication assertion -> 401
+    const origStep = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    const origFail = await request(app)
+      .post('/api/auth/mfa/authenticate/verify')
+      .send({
+        challenge_token: origStep.body.challenge_token,
+        response: authn.makeAssertion(origStep.body.options.challenge, 6, { origin: 'https://phish.example.test' }),
+      });
+    expect(origFail.status).toBe(401);
+
+    // 10. Wrong rpID on authentication assertion -> 401
+    const rpStep = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    const rpFail = await request(app)
+      .post('/api/auth/mfa/authenticate/verify')
+      .send({
+        challenge_token: rpStep.body.challenge_token,
+        response: authn.makeAssertion(rpStep.body.options.challenge, 6, { rpId: 'phish.example.test' }),
+      });
+    expect(rpFail.status).toBe(401);
+
+    // 11. Tampered signature -> 401
+    const sigStep = await request(app).post('/api/auth/login').send({ email: testUser.email, password }).expect(200);
+    const sigFail = await request(app)
+      .post('/api/auth/mfa/authenticate/verify')
+      .send({
+        challenge_token: sigStep.body.challenge_token,
+        response: authn.makeAssertion(sigStep.body.options.challenge, 6, { tamperSignature: true }),
+      });
+    expect(sigFail.status).toBe(401);
+
+    // 12. Missing credential id (400) & unknown credential id (401)
+    const missIdStep = await beginAuthentication({ models, redis, env }, testUser);
+    await expect(
+      verifyAuthentication({ models, redis, env }, { challenge_token: missIdStep.challenge_token, response: {} })
+    ).rejects.toMatchObject({ status: 400, code: 'MFA_VERIFICATION_FAILED' });
+
+    const unkIdStep = await beginAuthentication({ models, redis, env }, testUser);
+    await expect(
+      verifyAuthentication(
+        { models, redis, env },
+        {
+          challenge_token: unkIdStep.challenge_token,
+          response: authn.makeAssertion(unkIdStep.options.challenge, 6, {
+            credId: crypto.randomBytes(24).toString('base64url'),
+          }),
+        }
+      )
+    ).rejects.toMatchObject({ status: 401, code: 'MFA_VERIFICATION_FAILED' });
+
+    // 13. Expired auth challenge -> 400 MFA_CHALLENGE_INVALID
+    const expAuth = await beginAuthentication({ models, redis, env }, testUser);
+    await redis.del(`${env.DATA_MODE}:mfa:chal:${expAuth.challenge_token}`);
+    await expect(
+      verifyAuthentication({ models, redis, env }, { challenge_token: expAuth.challenge_token, response: authn.makeAssertion(expAuth.options.challenge, 6) })
+    ).rejects.toMatchObject({ status: 400, code: 'MFA_CHALLENGE_INVALID' });
+
+    // 14. Deactivated user attempting MFA verify -> 401 INVALID_CREDENTIALS
+    const deactUser = await models.User.create({
+      username: `fido_deact_${Date.now()}`,
+      email: `fido_deact_${Date.now()}@example.test`,
+      password_hash: await authService.hashPassword(password),
+      role: 'operator',
+      display_name: 'Deactivated User',
+      is_active: true,
+    });
+    try {
+      const dLogin = await request(app).post('/api/auth/login').send({ email: deactUser.email, password }).expect(200);
+      const dToken = dLogin.body.access_token;
+      const dReg = await beginRegistration({ models, redis, env }, deactUser);
+      const dAuthn = createSoftwareAuthenticator('localhost', 'https://localhost');
+      await finishRegistration(
+        { models, redis, env },
+        deactUser,
+        { challenge_token: dReg.challenge_token, response: dAuthn.makeAttestation(dReg.options.challenge) }
+      );
+      const dChal = await beginAuthentication({ models, redis, env }, deactUser);
+      await deactUser.update({ is_active: false });
+
+      // verifyAuthentication rejects inactive user (401)
+      await expect(
+        verifyAuthentication(
+          { models, redis, env },
+          { challenge_token: dChal.challenge_token, response: dAuthn.makeAssertion(dChal.options.challenge, 1) }
+        )
+      ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
+
+      // controllers/auth.js `me` rejects deactivated user (401) & `logout` without CSRF rejects (403)
+      const meDeact = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${dToken}`);
+      expect(meDeact.status).toBe(401);
+
+      const logoutNoCsrf = await request(app).post('/api/auth/logout');
+      expect(logoutNoCsrf.status).toBe(403);
+      expect(logoutNoCsrf.body.code).toBe('CSRF_REQUIRED');
+
+      // adminResetUserMfa with minimal actor & no meta covers default actor_label & null metadata branches
+      const resetRes = await adminResetUserMfa({ models }, deactUser.id);
+      expect(resetRes.removed_count).toBe(1);
+    } finally {
+      await models.WebAuthnCredential.destroy({ where: { user_id: deactUser.id } });
+      await models.RefreshToken.destroy({ where: { user_id: deactUser.id } });
+      await deactUser.destroy();
+    }
+
+    // 15. Redis storeChallenge errors (disconnected & set throws), get+del fallback, getMfaPolicyStatus DB error,
+    // isMfaChallengeRequired missing models, resolveRpConfig blank CORS, assertEnforcedAdminRemains 0 admins
+    await expect(beginRegistration({ models, redis: { status: 'end' }, env }, testUser)).rejects.toMatchObject({ status: 503 });
+    await expect(
+      beginRegistration({ models, redis: { status: 'ready', set: async () => { throw new Error('EIO'); } }, env }, testUser)
+    ).rejects.toMatchObject({ status: 503 });
+
+    // Legacy redis client without getdel -> exercises get + del fallback branch
+    const memStore = new Map();
+    const legacyRedis = {
+      status: 'ready',
+      set: async (k, v) => { memStore.set(k, v); },
+      get: async (k) => memStore.get(k) || null,
+      del: async (k) => { memStore.delete(k); },
+    };
+    const legReg = await beginRegistration({ models, redis: legacyRedis, env }, testUser);
+    expect(memStore.size).toBe(1);
+    await expect(
+      finishRegistration({ models, redis: legacyRedis, env }, testUser, { challenge_token: legReg.challenge_token, response: {} })
+    ).rejects.toMatchObject({ status: 400 });
+    expect(memStore.size).toBe(0);
+
+    const errStatus = await getMfaPolicyStatus({
+      models: { WebAuthnCredential: { count: async () => { throw new Error('db err'); } } },
+      mfaSetting: true,
+    });
+    expect(errStatus).toEqual({ enforced: false, policy_enabled: true, enrolled_count: 0, label: 'NOT ENFORCED' });
+    expect(await isMfaChallengeRequired({ models: {} }, testUser.id)).toBe(false);
+
+    const origOrigin = process.env.WEBAUTHN_ORIGIN;
+    const origRp = process.env.WEBAUTHN_RP_ID;
+    try {
+      delete process.env.WEBAUTHN_ORIGIN;
+      delete process.env.WEBAUTHN_RP_ID;
+      expect(resolveRpConfig({ CORS_ORIGINS: ' , ' })).toEqual({ rpID: 'localhost', origins: ['https://localhost'] });
+    } finally {
+      if (origOrigin !== undefined) process.env.WEBAUTHN_ORIGIN = origOrigin;
+      if (origRp !== undefined) process.env.WEBAUTHN_RP_ID = origRp;
+    }
+
+    // assertEnforcedAdminRemains missing models (no-op) & zero active admins remaining -> 409
+    await expect(assertEnforcedAdminRemains({ models: {} })).resolves.toBeUndefined();
+    await expect(
+      assertEnforcedAdminRemains({
+        models: {
+          SystemSetting: { findByPk: async () => ({ value: true }) },
+          User: { findAll: async () => [{ id: 1 }] },
+          WebAuthnCredential: { findAll: async () => [] },
+        },
+        excludeUserId: 1,
+      })
+    ).rejects.toMatchObject({ status: 409, code: 'MFA_LOCKOUT_PREVENTED' });
+
+    // 16. controllers/auth.js error branches: mfaRegisterOptions when Redis down (503) & mfaListCredentials DB error (500)
+    const downApp = createApp({ env, models, redis: { status: 'end', ping: async () => { throw new Error('down'); } } });
+    const regOpts503 = await request(downApp).post('/api/auth/mfa/register/options').set('Authorization', `Bearer ${token}`);
+    expect(regOpts503.status).toBe(503);
+
+    const brokenCredApp = createApp({
+      env,
+      redis,
+      models: {
+        ...models,
+        WebAuthnCredential: {
+          ...models.WebAuthnCredential,
+          findAll: async () => { throw new Error('simulated db error'); },
+        },
+      },
+    });
+    const list500 = await request(brokenCredApp).get('/api/auth/mfa/credentials').set('Authorization', `Bearer ${token}`);
+    expect(list500.status).toBe(500);
+
+    // Cleanup: disable MFA enforcement & delete key with metadata populated
+    await request(app)
+      .put('/api/v1/settings')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ 'security.mfa_enforced': false })
+      .expect(200);
+    await deleteUserCredential(
+      { models },
+      testUser,
+      enrolled.id,
+      { ip: '127.0.0.1', userAgent: 'vitest-fido2', requestId: 'req-del-1' }
+    );
   });
 });
