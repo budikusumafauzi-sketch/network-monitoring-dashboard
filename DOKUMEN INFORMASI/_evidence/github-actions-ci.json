@@ -1,0 +1,47 @@
+{
+  "fetched_at": "2026-12-17T06:32:13.102Z",
+  "repo": "budikusumafauzi-sketch/network-monitoring-dashboard",
+  "run_id": 49991989898,
+  "name": "CI",
+  "head_branch": "master",
+  "head_sha": "143cde3b3fd82b8d7bf61ebd3fa8eeff0c56503a",
+  "status": "completed",
+  "conclusion": "success",
+  "html_url": "https://github.com/budikusumafauzi-sketch/network-monitoring-dashboard/actions/runs/49991989898",
+  "created_at": "2026-12-17T06:26:35Z",
+  "updated_at": "2026-12-17T06:30:55Z",
+  "jobs": [
+    {
+      "id": 154097601270,
+      "name": "Backend Lint, Migrations, Tests & Audit",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-17T06:26:42Z",
+      "completed_at": "2026-12-17T06:29:31Z"
+    },
+    {
+      "id": 154097601565,
+      "name": "Hygiene & Secret Scan",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-17T06:26:39Z",
+      "completed_at": "2026-12-17T06:26:46Z"
+    },
+    {
+      "id": 154097601626,
+      "name": "Frontend Typecheck, Lint, Tests, Build & Audit",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-17T06:26:39Z",
+      "completed_at": "2026-12-17T06:27:46Z"
+    },
+    {
+      "id": 154098963862,
+      "name": "Docker Build, Compose Check & Trivy Scan",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-17T06:29:34Z",
+      "completed_at": "2026-12-17T06:30:54Z"
+    }
+  ]
+}

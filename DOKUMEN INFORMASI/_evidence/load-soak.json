@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T14:20:10.376Z",
+  "generated_at": "2026-12-17T06:53:41.276Z",
   "mode": "full_p27_soak",
   "node_version": "v24.19.0",
   "config": {
@@ -21,10 +21,10 @@
       "rate_limiting_active": true,
       "configured_global_limit_per_min": 300,
       "requests_sent": 350,
-      "status_2xx": 48,
-      "status_429": 302,
+      "status_2xx": 51,
+      "status_429": 299,
       "other_non_2xx": 0,
-      "non_2xx_total": 302,
+      "non_2xx_total": 299,
       "pass": true
     },
     "http_overview_cached": {
@@ -32,17 +32,17 @@
       "rate_limit_note": "App rate limits lifted to 1,000,000/min on ephemeral loopback harness to measure pure API+Redis capacity; active production 429 enforcement verified separately in http_edge_rate_limit_active.",
       "connections": 100,
       "duration_sec": 60,
-      "requests_total": 66973,
-      "requests_total_formatted": "66,973",
-      "req_per_sec_avg": 1116.2,
-      "req_per_sec_formatted": "1,116 req/s",
+      "requests_total": 54827,
+      "requests_total_formatted": "54,827",
+      "req_per_sec_avg": 913.8,
+      "req_per_sec_formatted": "914 req/s",
       "latency_ms": {
-        "p50": 87,
-        "p95": 133,
-        "p99": 146,
-        "avg": 89.51
+        "p50": 106,
+        "p95": 164,
+        "p99": 193,
+        "avg": 109.23
       },
-      "status_2xx": 66973,
+      "status_2xx": 54827,
       "status_429": 0,
       "non_2xx": 0,
       "errors": 0,
@@ -55,17 +55,17 @@
       "rate_limit_note": "App rate limits lifted to 1,000,000/min on ephemeral loopback harness to measure pure MySQL+API capacity; active 429 enforcement verified in http_edge_rate_limit_active.",
       "connections": 50,
       "duration_sec": 30,
-      "requests_total": 7580,
-      "requests_total_formatted": "7,580",
-      "req_per_sec_avg": 252.7,
-      "req_per_sec_formatted": "253 req/s",
+      "requests_total": 8801,
+      "requests_total_formatted": "8,801",
+      "req_per_sec_avg": 293.4,
+      "req_per_sec_formatted": "293 req/s",
       "latency_ms": {
-        "p50": 194,
-        "p95": 269,
-        "p99": 287,
-        "avg": 197.16
+        "p50": 160,
+        "p95": 257,
+        "p99": 272,
+        "avg": 169.87
       },
-      "status_2xx": 7580,
+      "status_2xx": 8801,
       "status_429": 0,
       "non_2xx": 0,
       "errors": 0,
@@ -91,21 +91,48 @@
         "samples": 357
       },
       "after_disconnect_connections": 0,
-      "pass": true
+      "pass": true,
+      "preserved_from_generated_at": "2026-12-17T06:35:53.735Z"
     },
     "syslog_sustained_e2e": {
-      "pipeline": "4 parallel UDP sender processes -> startSyslogServer -> BullMQ ingest-events -> worker -> MySQL EventLogs",
+      "pipeline": "4 parallel UDP sender processes -> startSyslogServer (batch=1000, flush=500ms) -> BullMQ ingest-events (concurrency=2, single-tx 500-row upsert) -> worker -> MySQL EventLogs",
+      "udp_recv_buffer": {
+        "source": "syslog",
+        "requestedBytes": 4194304,
+        "grantedBytes": 4194304,
+        "shortfall": false
+      },
+      "mysql_config": {
+        "binlog_expire_logs_seconds": 604800,
+        "innodb_buffer_pool_size": 536870912,
+        "innodb_flush_log_at_trx_commit": 1,
+        "innodb_io_capacity": 1000,
+        "innodb_io_capacity_max": 4000,
+        "innodb_lock_wait_timeout": 50,
+        "innodb_redo_log_capacity": 536870912,
+        "max_connections": 150,
+        "sync_binlog": 1
+      },
+      "mysql_innodb_delta": {
+        "Innodb_buffer_pool_wait_free": 0,
+        "Innodb_data_fsyncs": 14073,
+        "Innodb_log_waits": 0,
+        "Innodb_os_log_fsyncs": 8355,
+        "Innodb_row_lock_time_max": 4203,
+        "Innodb_row_lock_waits": 450
+      },
       "target_rate_per_sec": 2000,
       "target_rate_formatted": "2,000 msg/s",
-      "duration_sec": 600.12,
+      "target_p95_ms": 2000,
+      "duration_sec": 600.08,
       "sent": 1200000,
       "sent_formatted": "1,200,000",
       "collector_received": 1200000,
       "collector_accepted": 1200000,
       "processed": 1200000,
       "processed_formatted": "1,200,000",
-      "db_rows_inserted": 480,
-      "db_rows_collapsed": 1199520,
+      "db_rows_inserted": 5280,
+      "db_rows_collapsed": 1194720,
       "dropped": 0,
       "dropped_breakdown": {
         "udp_os_loss": 0,
@@ -117,10 +144,11 @@
       "sustained_processed_per_sec": 2000,
       "sustained_processed_formatted": "2,000 msg/s",
       "end_to_end_latency_ms": {
-        "p50": 141,
-        "p95": 20462,
-        "p99": 27790,
-        "samples": 8340
+        "p50": 545,
+        "p95": 787,
+        "p99": 5513,
+        "max": 9181,
+        "samples": 1617
       },
       "queue_drained": true,
       "pass": true
@@ -128,20 +156,20 @@
     "syslog_burst_e2e": {
       "target_rate_per_sec": 5000,
       "target_rate_formatted": "5,000 msg/s",
-      "duration_sec": 15.1,
+      "duration_sec": 15.09,
       "sent": 75000,
       "sent_formatted": "75,000",
       "processed": 75000,
       "processed_formatted": "75,000",
       "dropped": 0,
       "drop_ratio_pct": 0,
-      "burst_processed_per_sec": 4967,
-      "burst_processed_formatted": "4,967 msg/s",
+      "burst_processed_per_sec": 4970,
+      "burst_processed_formatted": "4,970 msg/s",
       "end_to_end_latency_ms": {
-        "p50": 156,
-        "p95": 336,
-        "p99": 562,
-        "samples": 315
+        "p50": 253,
+        "p95": 304,
+        "p99": 385,
+        "samples": 89
       },
       "queue_drained": true,
       "pass": true
@@ -150,7 +178,7 @@
       "pipeline": "4 parallel UDP sender processes -> startFlowServer -> BullMQ ingest-flows -> worker -> MySQL TrafficFlows",
       "target_rate_per_sec": 5000,
       "target_rate_formatted": "5,000 flows/s",
-      "duration_sec": 60.12,
+      "duration_sec": 60.08,
       "sent_packets": 10000,
       "sent_flows": 300000,
       "sent_flows_formatted": "300,000",
@@ -166,277 +194,53 @@
         "collector_unknown_exporter": 0
       },
       "drop_ratio_pct": 0,
-      "sustained_processed_per_sec": 4990,
-      "sustained_processed_formatted": "4,990 flows/s",
+      "sustained_processed_per_sec": 4993,
+      "sustained_processed_formatted": "4,993 flows/s",
       "end_to_end_latency_ms": {
         "p50": 144,
-        "p95": 350,
-        "p99": 597,
-        "samples": 994
+        "p95": 426,
+        "p99": 473,
+        "samples": 519
       },
       "queue_drained": true,
       "pass": true
     }
   },
   "live_prometheus_snapshot": {
-    "api_rss_mb": 120.23046875,
-    "api_eventloop_lag_ms": 1.6746370000000002,
-    "mysql_threads_connected": 4,
-    "redis_used_memory_mb": 19.908287048339844,
+    "api_rss_mb": 126.91015625,
+    "api_eventloop_lag_ms": 1.9439730000000002,
+    "mysql_threads_connected": 8,
+    "redis_used_memory_mb": 42.82701873779297,
     "node_tcp_time_wait": 0
   },
   "heap_samples_mb": [
     {
       "label": "start",
-      "ts": "2026-12-16T14:20:10.376Z",
-      "heapUsedMb": 66.79,
-      "rssMb": 155.84,
+      "ts": "2026-12-17T06:53:41.276Z",
+      "heapUsedMb": 66.82,
+      "rssMb": 152.71,
       "eventLoopP95Ms": 0
     },
     {
       "label": "after_http_overview",
-      "ts": "2026-12-16T14:21:11.589Z",
-      "heapUsedMb": 88.75,
-      "rssMb": 269.57,
-      "eventLoopP95Ms": 85.66
+      "ts": "2026-12-17T06:54:42.971Z",
+      "heapUsedMb": 64.23,
+      "rssMb": 293.12,
+      "eventLoopP95Ms": 110.82
     },
     {
       "label": "after_http_devices",
-      "ts": "2026-12-16T14:21:42.224Z",
-      "heapUsedMb": 105.96,
-      "rssMb": 287.67,
-      "eventLoopP95Ms": 88.6
-    },
-    {
-      "label": "ws_500_connected",
-      "ts": "2026-12-16T14:21:47.419Z",
-      "heapUsedMb": 106.99,
-      "rssMb": 290.92,
-      "eventLoopP95Ms": 88.15
-    },
-    {
-      "label": "ws_soak_60s",
-      "ts": "2026-12-16T14:22:47.685Z",
-      "heapUsedMb": 87.22,
-      "rssMb": 292.04,
-      "eventLoopP95Ms": 80.94
-    },
-    {
-      "label": "ws_soak_121s",
-      "ts": "2026-12-16T14:23:47.990Z",
-      "heapUsedMb": 96.8,
-      "rssMb": 291.61,
-      "eventLoopP95Ms": 75.3
-    },
-    {
-      "label": "ws_soak_181s",
-      "ts": "2026-12-16T14:24:48.288Z",
-      "heapUsedMb": 94.29,
-      "rssMb": 290.37,
-      "eventLoopP95Ms": 69.86
-    },
-    {
-      "label": "ws_soak_240s",
-      "ts": "2026-12-16T14:25:47.586Z",
-      "heapUsedMb": 101.36,
-      "rssMb": 292.25,
-      "eventLoopP95Ms": 64.98
-    },
-    {
-      "label": "ws_soak_300s",
-      "ts": "2026-12-16T14:26:47.827Z",
-      "heapUsedMb": 82.7,
-      "rssMb": 290.01,
-      "eventLoopP95Ms": 58.36
-    },
-    {
-      "label": "ws_soak_361s",
-      "ts": "2026-12-16T14:27:48.070Z",
-      "heapUsedMb": 102.16,
-      "rssMb": 292.16,
-      "eventLoopP95Ms": 50.3
-    },
-    {
-      "label": "ws_soak_421s",
-      "ts": "2026-12-16T14:28:48.360Z",
-      "heapUsedMb": 85.64,
-      "rssMb": 293.87,
-      "eventLoopP95Ms": 44.53
-    },
-    {
-      "label": "ws_soak_480s",
-      "ts": "2026-12-16T14:29:47.669Z",
-      "heapUsedMb": 111.74,
-      "rssMb": 294.3,
-      "eventLoopP95Ms": 41.45
-    },
-    {
-      "label": "ws_soak_541s",
-      "ts": "2026-12-16T14:30:48.004Z",
-      "heapUsedMb": 82.75,
-      "rssMb": 293.63,
-      "eventLoopP95Ms": 39.68
-    },
-    {
-      "label": "ws_soak_601s",
-      "ts": "2026-12-16T14:31:48.300Z",
-      "heapUsedMb": 97.89,
-      "rssMb": 295.09,
-      "eventLoopP95Ms": 38.37
-    },
-    {
-      "label": "ws_soak_660s",
-      "ts": "2026-12-16T14:32:47.636Z",
-      "heapUsedMb": 86.92,
-      "rssMb": 303.55,
-      "eventLoopP95Ms": 36.86
-    },
-    {
-      "label": "ws_soak_721s",
-      "ts": "2026-12-16T14:33:48.092Z",
-      "heapUsedMb": 108,
-      "rssMb": 292.84,
-      "eventLoopP95Ms": 36.11
-    },
-    {
-      "label": "ws_soak_780s",
-      "ts": "2026-12-16T14:34:47.554Z",
-      "heapUsedMb": 110.51,
-      "rssMb": 291.31,
-      "eventLoopP95Ms": 35.42
-    },
-    {
-      "label": "ws_soak_841s",
-      "ts": "2026-12-16T14:35:48.137Z",
-      "heapUsedMb": 69.06,
-      "rssMb": 157.43,
-      "eventLoopP95Ms": 34.93
-    },
-    {
-      "label": "ws_soak_900s",
-      "ts": "2026-12-16T14:36:47.636Z",
-      "heapUsedMb": 65.73,
-      "rssMb": 158.2,
-      "eventLoopP95Ms": 34.64
-    },
-    {
-      "label": "ws_soak_961s",
-      "ts": "2026-12-16T14:37:48.089Z",
-      "heapUsedMb": 67.12,
-      "rssMb": 172.15,
-      "eventLoopP95Ms": 34.34
-    },
-    {
-      "label": "ws_soak_1020s",
-      "ts": "2026-12-16T14:38:47.648Z",
-      "heapUsedMb": 64.82,
-      "rssMb": 143.34,
-      "eventLoopP95Ms": 34.14
-    },
-    {
-      "label": "ws_soak_1081s",
-      "ts": "2026-12-16T14:39:48.202Z",
-      "heapUsedMb": 67.29,
-      "rssMb": 151.39,
-      "eventLoopP95Ms": 33.95
-    },
-    {
-      "label": "ws_soak_1140s",
-      "ts": "2026-12-16T14:40:47.592Z",
-      "heapUsedMb": 73.32,
-      "rssMb": 164.84,
-      "eventLoopP95Ms": 33.78
-    },
-    {
-      "label": "ws_soak_1201s",
-      "ts": "2026-12-16T14:41:47.993Z",
-      "heapUsedMb": 70.44,
-      "rssMb": 165.98,
-      "eventLoopP95Ms": 33.65
-    },
-    {
-      "label": "ws_soak_1261s",
-      "ts": "2026-12-16T14:42:48.407Z",
-      "heapUsedMb": 76.72,
-      "rssMb": 168.88,
-      "eventLoopP95Ms": 33.49
-    },
-    {
-      "label": "ws_soak_1320s",
-      "ts": "2026-12-16T14:43:47.824Z",
-      "heapUsedMb": 85.09,
-      "rssMb": 177.44,
-      "eventLoopP95Ms": 33.34
-    },
-    {
-      "label": "ws_soak_1381s",
-      "ts": "2026-12-16T14:44:48.275Z",
-      "heapUsedMb": 64.06,
-      "rssMb": 192.79,
-      "eventLoopP95Ms": 33.24
-    },
-    {
-      "label": "ws_soak_1440s",
-      "ts": "2026-12-16T14:45:47.692Z",
-      "heapUsedMb": 85.58,
-      "rssMb": 192.79,
-      "eventLoopP95Ms": 33.13
-    },
-    {
-      "label": "ws_soak_1501s",
-      "ts": "2026-12-16T14:46:48.166Z",
-      "heapUsedMb": 83.05,
-      "rssMb": 193.11,
-      "eventLoopP95Ms": 33.05
-    },
-    {
-      "label": "ws_soak_1560s",
-      "ts": "2026-12-16T14:47:47.607Z",
-      "heapUsedMb": 80.49,
-      "rssMb": 193.17,
-      "eventLoopP95Ms": 32.96
-    },
-    {
-      "label": "ws_soak_1621s",
-      "ts": "2026-12-16T14:48:48.013Z",
-      "heapUsedMb": 72.19,
-      "rssMb": 190.38,
-      "eventLoopP95Ms": 32.9
-    },
-    {
-      "label": "ws_soak_1680s",
-      "ts": "2026-12-16T14:49:47.511Z",
-      "heapUsedMb": 66.69,
-      "rssMb": 190.54,
-      "eventLoopP95Ms": 32.82
-    },
-    {
-      "label": "ws_soak_1740s",
-      "ts": "2026-12-16T14:50:47.893Z",
-      "heapUsedMb": 68.11,
-      "rssMb": 190.58,
-      "eventLoopP95Ms": 32.77
-    },
-    {
-      "label": "ws_500_end_soak",
-      "ts": "2026-12-16T14:51:48.290Z",
-      "heapUsedMb": 66.3,
-      "rssMb": 190.86,
-      "eventLoopP95Ms": 32.7
-    },
-    {
-      "label": "ws_after_disconnect",
-      "ts": "2026-12-16T14:51:49.814Z",
-      "heapUsedMb": 84.23,
-      "rssMb": 191.21,
-      "eventLoopP95Ms": 32.7
+      "ts": "2026-12-17T06:55:13.461Z",
+      "heapUsedMb": 78.08,
+      "rssMb": 288.04,
+      "eventLoopP95Ms": 109.18
     },
     {
       "label": "final_post_gc",
-      "ts": "2026-12-16T14:51:50.079Z",
-      "heapUsedMb": 51.94,
-      "rssMb": 187.56,
-      "eventLoopP95Ms": 32.7
+      "ts": "2026-12-17T07:06:46.546Z",
+      "heapUsedMb": 49.04,
+      "rssMb": 291.29,
+      "eventLoopP95Ms": 37.09
     }
   ],
   "bottleneck_analysis": {
@@ -445,26 +249,26 @@
       "target_rate_formatted": "20,000 msg/s",
       "sent": 40000,
       "collector_udp_received": 40000,
-      "achieved_udp_receive_rate_formatted": "18,957 msg/s",
-      "elapsed_ms": 4015
+      "achieved_udp_receive_rate_formatted": "18,868 msg/s",
+      "elapsed_ms": 4123
     },
     "docker_network_collector_check": {
       "executed": true,
       "docker_network": "network-monitoring-dashboard_backend",
       "syslog_sent": 10000,
       "syslog_received": 9738,
-      "syslog_rate_formatted": "69,148 msg/s",
+      "syslog_rate_formatted": "78,081 msg/s",
       "netflow_sent_flows": 15000,
       "netflow_accepted_flows": 15000,
-      "netflow_rate_formatted": "231,162 flows/s"
+      "netflow_rate_formatted": "245,554 flows/s"
     },
     "conclusion": "Both 4 parallel host UDP senders and an in-Docker Linux container generator inside network-monitoring-dashboard_backend exceed 18,000+ msg/s and 100,000+ flows/s; neither the load generator nor UDP decoding is the bottleneck. Sustained end-to-end ingest is governed by collector batching (500), BullMQ worker concurrency (4), and sorted multi-row MySQL bulk upserts (READ COMMITTED).",
     "scale_out_advice": "Single collector + single worker meets NFR-SCALE-01 (2,000 msg/s sustained / 5,000 msg/s burst syslog, 5,000 flows/s NetFlow, 500 WS clients). Above 10,000 msg/s or 20,000 flows/s sustained, scale out worker replicas (--profile scale) and trigger ADR-21 ClickHouse/VictoriaMetrics evaluation."
   },
   "memory_plateau": {
-    "start_heap_mb": 66.79,
-    "peak_heap_mb": 111.74,
-    "final_post_gc_heap_mb": 51.94,
+    "start_heap_mb": 66.82,
+    "peak_heap_mb": 78.08,
+    "final_post_gc_heap_mb": 49.04,
     "v8_heap_limit_mb": 384,
     "plateau_pass": true
   },

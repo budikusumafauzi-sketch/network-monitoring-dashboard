@@ -65,6 +65,14 @@ services:
       - --slow_query_log=1
       - --long_query_time=0.5
       - --max_connections=150
+      # T-fix-16 ACID-preserving InnoDB tuning (NFR-PERF-04): keeps full durability (flush=1, sync_binlog=1)
+      - --innodb_buffer_pool_size=512M
+      - --innodb_redo_log_capacity=536870912
+      - --innodb_io_capacity=1000
+      - --innodb_io_capacity_max=4000
+      - --innodb_flush_log_at_trx_commit=1
+      - --sync_binlog=1
+      - --binlog_expire_logs_seconds=604800
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
       DB_NAME: ${DB_NAME:-noc_live}

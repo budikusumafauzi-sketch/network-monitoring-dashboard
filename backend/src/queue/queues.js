@@ -39,11 +39,13 @@ const QUEUE_CATALOG = Object.freeze({
     removeOnFail: 5000,
   },
   'ingest-events': {
-    concurrency: 4,
+    // T-fix-16: concurrency 2 + 1000-msg/500ms batches exploit MySQL 8 InnoDB group commit (ACID flush=1,
+    // sync_binlog=1) with minimal row-lock contention to sustain 2,000 msg/s at p95 <= 2,000 ms (NFR-PERF-04).
+    concurrency: 2,
     attempts: 5,
     baseBackoffMs: 1000,
     maxBackoffMs: 60000,
-    timeoutMs: 5000,
+    timeoutMs: 10000,
     removeOnComplete: 1000,
     removeOnFail: 5000,
   },

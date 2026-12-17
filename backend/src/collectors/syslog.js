@@ -255,7 +255,7 @@ async function startSyslogServer(opts) {
     queue.push({ raw, source_ip: ip, received_at: nowMs, transport });
     if (queue.length >= batchSize && !flushing) {
       setImmediate(() => {
-        flushOnce().catch(() => {});
+        flushOnce(false).catch(() => {});
       });
     }
     return true;
@@ -379,12 +379,23 @@ async function startSyslogServer(opts) {
   }
 
   let flushing = false;
-  const flushOnce = async () => {
+  /**
+   * Drain queued syslog messages into BullMQ batches.
+   * When `drainPartial` is false (size-triggered), drains only full `batchSize` chunks so incoming
+   * packets during `await onBatch` do not emit tiny 1-10 row micro-batches that amplify MySQL fsyncs.
+   * When `drainPartial` is true (timer/shutdown), drains full chunks plus at most one partial tail.
+   */
+  const flushOnce = async (drainPartial = true) => {
     if (flushing || queue.length === 0) return;
     flushing = true;
     try {
       let drained = 0;
+      let drainedPartial = false;
       while (queue.length > 0 && drained < 20) {
+        if (queue.length < batchSize) {
+          if (!drainPartial || drainedPartial) break;
+          drainedPartial = true;
+        }
         const batch = queue.splice(0, batchSize);
         await opts.onBatch(batch);
         counters.flushedTotal += batch.length;
@@ -594,62 +605,70 @@ async function ingestSyslogBatch(ctx) {
     });
   }
 
-  // R-DB-06: sort rows deterministically by dedup_hash so concurrent workers acquire InnoDB unique-index
-  // locks in identical order, plus READ COMMITTED retry on transient ER_LOCK_DEADLOCK / lock timeout.
+  // R-DB-06 / T-fix-16: sort rows deterministically by dedup_hash and commit the full batch inside a
+  // single READ COMMITTED transaction (<=500 rows/chunk -> 1 ACID fsync per batch instead of 3), with
+  // transient ER_LOCK_DEADLOCK / lock-wait retry so full MySQL durability stays intact at p95 <= 2s.
   const rowsToWrite = Array.from(grouped.values()).sort((a, b) => Buffer.compare(a.dedup_hash, b.dedup_hash));
-  for (let i = 0; i < rowsToWrite.length; i += 200) {
-    const chunk = rowsToWrite.slice(i, i + 200);
-    const ph = chunk.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
-    const replacements = [];
-    for (const row of chunk) {
-      const isoOcc = row.occurred_at.toISOString();
-      const isoIng = row.ingested_at.toISOString();
-      const occStr = `${isoOcc.slice(0, 10)} ${isoOcc.slice(11, 23)}`;
-      const ingStr = `${isoIng.slice(0, 10)} ${isoIng.slice(11, 23)}`;
-      replacements.push(
-        row.device_id,
-        row.source_type,
-        row.severity,
-        row.syslog_facility,
-        row.syslog_severity,
-        row.hostname,
-        row.source_ip,
-        row.app_name,
-        row.event_class,
-        row.message,
-        JSON.stringify(row.raw_payload),
-        row.occurrence_count,
-        occStr,
-        ingStr,
-        row.dedup_hash,
-        row.data_source
-      );
+  const CHUNK_SIZE = 500;
+  if (rowsToWrite.length > 0) {
+    const chunkPayloads = [];
+    for (let i = 0; i < rowsToWrite.length; i += CHUNK_SIZE) {
+      const chunk = rowsToWrite.slice(i, i + CHUNK_SIZE);
+      const ph = chunk.map(() => '(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').join(',');
+      const replacements = [];
+      for (const row of chunk) {
+        const isoOcc = row.occurred_at.toISOString();
+        const isoIng = row.ingested_at.toISOString();
+        const occStr = `${isoOcc.slice(0, 10)} ${isoOcc.slice(11, 23)}`;
+        const ingStr = `${isoIng.slice(0, 10)} ${isoIng.slice(11, 23)}`;
+        replacements.push(
+          row.device_id,
+          row.source_type,
+          row.severity,
+          row.syslog_facility,
+          row.syslog_severity,
+          row.hostname,
+          row.source_ip,
+          row.app_name,
+          row.event_class,
+          row.message,
+          JSON.stringify(row.raw_payload),
+          row.occurrence_count,
+          occStr,
+          ingStr,
+          row.dedup_hash,
+          row.data_source
+        );
+      }
+      chunkPayloads.push({ chunk, ph, replacements });
     }
 
-    // Multi-row bulk upsert via unique `dedup_hash` (T-fix-11: cuts SQL round-trips up to 200x).
+    // Multi-row bulk upsert via unique `dedup_hash` (T-fix-11 / T-fix-16).
     // MySQL ON DUPLICATE KEY UPDATE reports affectedRows = freshInserts + 2 * updatedDuplicates.
-    let firstInsertId = 0;
-    let affected = 0;
+    let txResults = [];
     for (let attempt = 1; attempt <= 4; attempt += 1) {
       try {
-        [firstInsertId, affected] = await sequelize.transaction(
-          { isolationLevel: 'READ COMMITTED' },
-          async (transaction) =>
-            sequelize.query(
+        txResults = await sequelize.transaction({ isolationLevel: 'READ COMMITTED' }, async (transaction) => {
+          const out = [];
+          for (const cp of chunkPayloads) {
+            const [firstInsertId, affected] = await sequelize.query(
               `INSERT INTO EventLogs
                 (device_id, source_type, severity, syslog_facility, syslog_severity, hostname, source_ip, app_name,
                  event_class, message, raw_payload, occurrence_count, occurred_at, ingested_at, dedup_hash, data_source)
-               VALUES ${ph}
+               VALUES ${cp.ph}
                ON DUPLICATE KEY UPDATE
                 occurrence_count = occurrence_count + VALUES(occurrence_count),
                 ingested_at = VALUES(ingested_at)`,
               {
-                replacements,
+                replacements: cp.replacements,
                 type: QueryTypes.INSERT,
                 transaction,
               }
-            )
-        );
+            );
+            out.push({ chunk: cp.chunk, firstInsertId, affected });
+          }
+          return out;
+        });
         break;
       } catch (err) {
         const code = err?.original?.code || err?.parent?.code || err?.code || '';
@@ -659,31 +678,33 @@ async function ingestSyslogBatch(ctx) {
       }
     }
 
-    const affectedNum = Number(affected) || 0;
-    const chunkDupes = Math.max(0, Math.min(chunk.length, affectedNum - chunk.length));
-    const chunkInserted = Math.max(0, chunk.length - chunkDupes);
-    collapsed += chunkDupes;
-    inserted += chunkInserted;
+    for (const { chunk, firstInsertId, affected } of txResults) {
+      const affectedNum = Number(affected) || 0;
+      const chunkDupes = Math.max(0, Math.min(chunk.length, affectedNum - chunk.length));
+      const chunkInserted = Math.max(0, chunk.length - chunkDupes);
+      collapsed += chunkDupes;
+      inserted += chunkInserted;
 
-    if (chunkInserted > 0 && createdForRealtime.length < 25) {
-      let nextId = Number(firstInsertId) || 0;
-      for (const row of chunk) {
-        if (createdForRealtime.length >= 25) break;
-        createdForRealtime.push({
-          id: nextId,
-          code: `EVT-${nextId}`,
-          device_id: row.device_id,
-          device_name: row.device_name,
-          source_type: row.source_type,
-          severity: row.severity,
-          event_class: row.event_class,
-          hostname: row.hostname,
-          app_name: row.app_name,
-          message: row.message,
-          occurrence_count: row.occurrence_count,
-          occurred_at: row.occurred_at.toISOString(),
-        });
-        nextId += 1;
+      if (chunkInserted > 0 && createdForRealtime.length < 25) {
+        let nextId = Number(firstInsertId) || 0;
+        for (const row of chunk) {
+          if (createdForRealtime.length >= 25) break;
+          createdForRealtime.push({
+            id: nextId,
+            code: `EVT-${nextId}`,
+            device_id: row.device_id,
+            device_name: row.device_name,
+            source_type: row.source_type,
+            severity: row.severity,
+            event_class: row.event_class,
+            hostname: row.hostname,
+            app_name: row.app_name,
+            message: row.message,
+            occurrence_count: row.occurrence_count,
+            occurred_at: row.occurred_at.toISOString(),
+          });
+          nextId += 1;
+        }
       }
     }
   }
