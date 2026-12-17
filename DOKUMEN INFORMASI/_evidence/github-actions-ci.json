@@ -1,47 +1,309 @@
 {
-  "fetched_at": "2026-12-17T06:32:13.102Z",
-  "repo": "budikusumafauzi-sketch/network-monitoring-dashboard",
-  "run_id": 49991989898,
-  "name": "CI",
-  "head_branch": "master",
-  "head_sha": "143cde3b3fd82b8d7bf61ebd3fa8eeff0c56503a",
-  "status": "completed",
-  "conclusion": "success",
-  "html_url": "https://github.com/budikusumafauzi-sketch/network-monitoring-dashboard/actions/runs/49991989898",
-  "created_at": "2026-12-17T06:26:35Z",
-  "updated_at": "2026-12-17T06:30:55Z",
-  "jobs": [
-    {
-      "id": 154097601270,
-      "name": "Backend Lint, Migrations, Tests & Audit",
-      "status": "completed",
-      "conclusion": "success",
-      "started_at": "2026-12-17T06:26:42Z",
-      "completed_at": "2026-12-17T06:29:31Z"
-    },
-    {
-      "id": 154097601565,
-      "name": "Hygiene & Secret Scan",
-      "status": "completed",
-      "conclusion": "success",
-      "started_at": "2026-12-17T06:26:39Z",
-      "completed_at": "2026-12-17T06:26:46Z"
-    },
-    {
-      "id": 154097601626,
-      "name": "Frontend Typecheck, Lint, Tests, Build & Audit",
-      "status": "completed",
-      "conclusion": "success",
-      "started_at": "2026-12-17T06:26:39Z",
-      "completed_at": "2026-12-17T06:27:46Z"
-    },
-    {
-      "id": 154098963862,
-      "name": "Docker Build, Compose Check & Trivy Scan",
-      "status": "completed",
-      "conclusion": "success",
-      "started_at": "2026-12-17T06:29:34Z",
-      "completed_at": "2026-12-17T06:30:54Z"
-    }
-  ]
+  "fetched_at": "2026-12-17T07:53:20.603Z",
+  "source_api": "https://api.github.com/repos/budikusumafauzi-sketch/network-monitoring-dashboard/actions/runs",
+  "blk02_status": "resolved",
+  "latest_ci_run": {
+    "id": 50003674929,
+    "name": "CI",
+    "event": "push",
+    "head_branch": "master",
+    "head_sha": "0bce795da2c84408656828b86a9e656e44cc93e9",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-17T07:46:12Z",
+    "updated_at": "2026-12-17T07:49:59Z",
+    "html_url": "https://github.com/budikusumafauzi-sketch/network-monitoring-dashboard/actions/runs/50003674929",
+    "jobs": [
+      {
+        "id": 154135791557,
+        "name": "Frontend Typecheck, Lint, Tests, Build & Audit",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-17T07:46:16Z",
+        "completed_at": "2026-12-17T07:47:17Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install dependencies",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "TypeScript typecheck",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Lint (zero warnings)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Production build",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Production license check (forbid GPL/AGPL/SSPL per R-GOV-07)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Production dependency audit (block fixable high/critical per R-SEC-22)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 154135791764,
+        "name": "Hygiene & Secret Scan",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-17T07:46:16Z",
+        "completed_at": "2026-12-17T07:46:26Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Reject tracked node_modules and .env files",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Reject localStorage/sessionStorage token usage in frontend",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Secret scan (gitleaks on new commits)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 154135791950,
+        "name": "Backend Lint, Migrations, Tests & Audit",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-17T07:46:17Z",
+        "completed_at": "2026-12-17T07:48:47Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Initialize containers",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Provision least-privilege MySQL databases & accounts",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Install dependencies",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Lint (zero warnings)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Validate migrations up -> undo:all -> up (demo & live)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Validate seeders idempotency & LIVE refusal",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Unit tests",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Start SNMPv3 + LLDP simulator container (R-TEST-04)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Integration tests (includes R-DB-01 schema & R-TEST-04 protocol simulator suite)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Stop SNMPv3 simulator container",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Production license check (forbid GPL/AGPL/SSPL per R-GOV-07)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Production dependency audit (block fixable high/critical per R-SEC-22)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Stop containers",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 154137059271,
+        "name": "Docker Build, Compose Check & Trivy Scan",
+        "status": "completed",
+        "conclusion": "success",
+        "started_at": "2026-12-17T07:49:03Z",
+        "completed_at": "2026-12-17T07:49:58Z",
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Validate Compose configurations",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Build backend image",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Build web image",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Trivy scan — backend image (fixable HIGH/CRITICAL block)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Trivy scan — web image (fixable HIGH/CRITICAL block)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Trivy scan — web image (fixable HIGH/CRITICAL block)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Trivy scan — backend image (fixable HIGH/CRITICAL block)",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ]
+  }
 }

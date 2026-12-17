@@ -1,6 +1,6 @@
 # DOKUMEN INFORMASI — Operational Handover Index
 
-> **Last verified:** `2026-12-17` · **Verified commit:** `143cde3` (updated at Gate `GF`)
+> **Last verified:** `2026-12-17` · **Verified commit:** `0bce795` (GitHub Actions CI run `50003674929` `success`, Gate `GF`)
 > **Security notice (`R-DOC-05`):** This directory contains **zero real secrets, tokens, private keys, or `.env` values**. Generated LIVE secrets are stored solely in git-ignored `DOKUMEN INFORMASI/_local/` and `.env*` files on your host. The synthetic DEMO password (`DemoNoc!2026#Pass`) is labeled **demo-only** and is rejected in LIVE mode.
 
 ## Purpose
