@@ -635,6 +635,7 @@ async function startFlowServer(opts) {
     const ip = normalizeIp(rinfo.address);
     if (!opts.isKnownExporter(ip)) {
       counters.droppedUnknownExporter += 1;
+      if (opts.onDrop) opts.onDrop(hint || 'netflow', 'unknown_exporter', 1);
       return;
     }
     if (buf.length > MAX_PACKET_BYTES) {
@@ -653,10 +654,12 @@ async function startFlowServer(opts) {
     for (const fl of decoded.flows) {
       if (!rateLimiter.allow(ip, nowMs)) {
         counters.droppedRateLimit += 1;
+        if (opts.onDrop) opts.onDrop(hint || 'netflow', 'rate_limit', 1);
         continue;
       }
       if (queue.length >= maxQueue) {
         counters.droppedOverload += 1;
+        if (opts.onDrop) opts.onDrop(hint || 'netflow', 'overload', 1);
         continue;
       }
       queue.push({ ...fl, exporter_ip: ip });
@@ -671,24 +674,67 @@ async function startFlowServer(opts) {
 
   /** @type {Array<{ name: string, sock: dgram.Socket, port: number }>} */
   const sockets = [];
+  /** @type {Record<string, { source: string, requestedBytes: number, grantedBytes: number, shortfall: boolean }>} */
+  const udpRecvBuffers = {};
+  const requestedRecvBytes = Math.max(65536, Number(opts.recvBufferBytes) || 4 * 1024 * 1024);
+
   const bindSock = async (name, port, hint) => {
     if (port === null || port === undefined) return null;
     const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
     sock.on('error', (err) => { if (opts.onError) opts.onError(err); });
     sock.on('message', (buf, rinfo) => handlePacket(buf, rinfo, hint));
+    let grantedRecvBytes = 0;
     await new Promise((resolve, reject) => {
       sock.once('error', reject);
       sock.bind(port, host, () => {
         sock.removeListener('error', reject);
         try {
-          sock.setRecvBufferSize(4 * 1024 * 1024);
+          sock.setRecvBufferSize(requestedRecvBytes);
         } catch (_err) {
-          // OS rmem_max may cap buffer size; continue with OS default
+          // OS net.core.rmem_max may cap buffer size; read back actual granted value below
+        }
+        try {
+          grantedRecvBytes = sock.getRecvBufferSize();
+        } catch (_err) {
+          grantedRecvBytes = 0;
         }
         resolve();
       });
     });
     const bound = sock.address().port;
+    const bufInfo = {
+      source: name,
+      requestedBytes: requestedRecvBytes,
+      grantedBytes: grantedRecvBytes,
+      shortfall: grantedRecvBytes < requestedRecvBytes,
+    };
+    udpRecvBuffers[name] = bufInfo;
+    if (opts.log) {
+      if (bufInfo.shortfall) {
+        opts.log.warn(
+          {
+            event: 'udp_recv_buffer_shortfall',
+            source: name,
+            port: bound,
+            requested_bytes: requestedRecvBytes,
+            granted_bytes: grantedRecvBytes,
+            hint: 'On Linux hosts set sysctl -w net.core.rmem_max=8388608 to allow 4 MiB SO_RCVBUF',
+          },
+          'Flow UDP receive buffer capped below requested size by OS kernel'
+        );
+      } else {
+        opts.log.info(
+          {
+            event: 'udp_recv_buffer_configured',
+            source: name,
+            port: bound,
+            requested_bytes: requestedRecvBytes,
+            granted_bytes: grantedRecvBytes,
+          },
+          'Flow UDP receive buffer configured'
+        );
+      }
+    }
     sockets.push({ name, sock, port: bound });
     return bound;
   };
@@ -723,6 +769,7 @@ async function startFlowServer(opts) {
 
   return {
     ports: { netflow: netflowPort, ipfix: ipfixPort, sflow: sflowPort },
+    udpRecvBuffers,
     templateCache,
     stats: () => ({
       ...counters,
@@ -730,6 +777,7 @@ async function startFlowServer(opts) {
       maxQueue,
       templatesCached: templateCache.size,
       templateEvictions: templateCache.evictions,
+      udpRecvBuffers,
     }),
     flushOnce,
     close: async () => {

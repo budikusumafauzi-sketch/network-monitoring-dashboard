@@ -12,7 +12,7 @@ const { createRedisClient, modeKey } = require('./src/config/redis');
 const { getModels } = require('./src/models');
 const { createQueueRegistry } = require('./src/queue/queues');
 const { installShutdown } = require('./src/platform/health');
-const { startMetricsServer, recordIngest } = require('./src/platform/metrics');
+const { startMetricsServer, recordIngest, recordUdpBufferStatus } = require('./src/platform/metrics');
 const { recordCollectorHeartbeat } = require('./src/collectors/icmp');
 const { startSyslogServer, loadKnownDeviceIpMap } = require('./src/collectors/syslog');
 const { startFlowServer } = require('./src/collectors/decoders');
@@ -83,12 +83,19 @@ async function startCollector() {
     flushMs: Number(process.env.SYSLOG_FLUSH_MS || 100),
     maxPerSourcePerSec: Number(process.env.SYSLOG_MAX_PER_SOURCE_PER_SEC || 5000),
     isKnownSource: (ip) => knownIps.has(ip),
+    log,
+    onDrop: (_reason, count) => recordIngest('syslog', 'dropped', count),
     onBatch: async (batch) => {
       recordIngest('syslog', 'ok', Array.isArray(batch) ? batch.length : 1);
       await ingestEventsQueue.add('syslog-batch', { batch });
     },
     onError: (err) => log.warn({ err: err.message }, 'Syslog listener error'),
   });
+  recordUdpBufferStatus(
+    'syslog',
+    syslogServer.udpRecvBuffer.requestedBytes,
+    syslogServer.udpRecvBuffer.grantedBytes
+  );
 
   const flowServer = await startFlowServer({
     netflowPort: Number(process.env.NETFLOW_UDP_PORT || 2055),
@@ -100,12 +107,17 @@ async function startCollector() {
     flushMs: Number(process.env.FLOW_FLUSH_MS || 100),
     maxFlowsPerExporterPerSec: Number(process.env.FLOW_MAX_PER_EXPORTER_PER_SEC || 10000),
     isKnownExporter: (ip) => knownIps.has(ip),
+    log,
+    onDrop: (source, _reason, count) => recordIngest(source === 'sflow' ? 'sflow' : 'netflow', 'dropped', count),
     onBatch: async (batch) => {
       recordIngest('netflow', 'ok', Array.isArray(batch) ? batch.length : 1);
       await ingestFlowsQueue.add('flow-batch', { batch });
     },
     onError: (err) => log.warn({ err: err.message }, 'Flow listener error'),
   });
+  for (const [src, bufInfo] of Object.entries(flowServer.udpRecvBuffers || {})) {
+    recordUdpBufferStatus(src, bufInfo.requestedBytes, bufInfo.grantedBytes);
+  }
 
   const writeHb = async () => {
     const st = syslogServer.stats();

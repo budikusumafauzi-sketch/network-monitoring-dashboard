@@ -117,3 +117,21 @@ groups:
         annotations:
           summary: "API read rate limiting degraded to Nginx edge limits due to Redis outage"
           description: "Redis store unavailable for rate-limiter; mutations fail closed 503 while safe reads rely on Nginx limits (T-fix-8, R-REL-14)."
+
+      - alert: NocUdpRecvBufferShortfall
+        expr: noc_udp_recv_buffer_shortfall == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Collector UDP receive buffer for {{ $labels.source }} capped below requested 4 MiB"
+          description: "Kernel net.core.rmem_max capped SO_RCVBUF below requested size (T-fix-18). On Linux hosts run: sysctl -w net.core.rmem_max=8388608."
+
+      - alert: NocUdpIngestDropsHigh
+        expr: increase(noc_ingest_messages_total{outcome="dropped"}[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Collector dropped passive telemetry messages for {{ $labels.source }}"
+          description: "Passive telemetry ingest experienced drops (overload, rate limit, or unknown source) over the last 5 minutes (T-fix-18)."

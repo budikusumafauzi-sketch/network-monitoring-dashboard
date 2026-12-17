@@ -281,17 +281,29 @@ describe('T-108 NetFlow v5/v9, IPFIX, and sFlow v5 pure-JS collector (ADR-08, P-
 
   it('ingests real UDP v5/v9/IPFIX/sFlow into TrafficFlows idempotently, rejects unknown exporters, and serves diagnostics', async () => {
     const devMap = new Map([['127.0.0.1', { id: testDev.id, name: testDev.name }]]);
+    const loggedEvents = [];
+    const mockLog = {
+      info: (obj) => loggedEvents.push({ level: 'info', ...obj }),
+      warn: (obj) => loggedEvents.push({ level: 'warn', ...obj }),
+    };
     const srv = await startFlowServer({
       netflowPort: 0,
       ipfixPort: 0,
       sflowPort: 0,
       host: '127.0.0.1',
       flushMs: 50,
+      log: mockLog,
       isKnownExporter: (ip) => devMap.has(ip),
       onBatch: async (batch) => {
         await ingestFlowBatch({ sequelize, models, batch, deviceByIp: devMap });
       },
     });
+    for (const src of ['netflow', 'ipfix', 'sflow']) {
+      expect(srv.udpRecvBuffers[src].requestedBytes).toBe(4 * 1024 * 1024);
+      expect(srv.udpRecvBuffers[src].grantedBytes).toBeGreaterThan(0);
+      expect(typeof srv.udpRecvBuffers[src].shortfall).toBe('boolean');
+    }
+    expect(loggedEvents.filter((e) => e.event === 'udp_recv_buffer_configured' || e.event === 'udp_recv_buffer_shortfall')).toHaveLength(3);
     const sender = dgram.createSocket('udp4');
     const send = (buf, port) =>
       new Promise((res, rej) => sender.send(buf, port, '127.0.0.1', (e) => (e ? rej(e) : res())));

@@ -15,6 +15,7 @@ const {
   startMetricsServer,
   recordPollResult,
   recordIngest,
+  recordUdpBufferStatus,
   setWsConnections,
   inspectTlsCertExpiry,
 } = require('../../src/platform/metrics');
@@ -85,6 +86,8 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
     recordPollResult('snmp', 0.31, false);
     recordIngest('syslog', 'ok', 12);
     recordIngest('netflow', 'dropped', 2);
+    recordUdpBufferStatus('syslog', 4 * 1024 * 1024, 212992);
+    recordUdpBufferStatus('netflow', 4 * 1024 * 1024, 4 * 1024 * 1024);
     setWsConnections(4);
 
     const unknownPath = await httpGetText(metricsServer.port, '/other');
@@ -104,6 +107,8 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
       'noc_poll_duration_seconds',
       'noc_poll_failures_total',
       'noc_ingest_messages_total',
+      'noc_udp_recv_buffer_bytes',
+      'noc_udp_recv_buffer_shortfall',
       'noc_collector_up',
       'noc_ws_connections',
       'noc_tls_cert_expiry_seconds',
@@ -119,6 +124,12 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
     expect(body).toContain('route="/api/meta"');
     expect(body).toContain('route="unmatched"');
     expect(body).not.toContain('does-not-exist-unique-id-987654');
+
+    // T-fix-18: UDP receive buffer requested vs granted gauges & shortfall alert indicator
+    expect(body).toContain('noc_udp_recv_buffer_bytes{source="syslog",kind="requested"} 4194304');
+    expect(body).toContain('noc_udp_recv_buffer_bytes{source="syslog",kind="granted"} 212992');
+    expect(body).toContain('noc_udp_recv_buffer_shortfall{source="syslog"} 1');
+    expect(body).toContain('noc_udp_recv_buffer_shortfall{source="netflow"} 0');
 
     // Cert expiry helper returns realistic positive seconds for dev cert
     const certInfo = inspectTlsCertExpiry(path.join(REPO_ROOT, 'infra', 'nginx', 'certs', 'server.crt'));
@@ -147,6 +158,8 @@ describe('T-202 Observability stack, Prometheus catalog, and /metrics isolation'
       'NocTlsCertExpirySoon',
       'NocHttpTrafficAnomalySpike',
       'NocRateLimitRedisDegraded',
+      'NocUdpRecvBufferShortfall',
+      'NocUdpIngestDropsHigh',
     ];
     for (const alertName of requiredAlerts) {
       expect(rulesYml).toContain(`alert: ${alertName}`);

@@ -96,6 +96,20 @@ const rateLimitRedisDegraded = new client.Counter({
   registers: [register],
 });
 
+const udpRecvBufferBytes = new client.Gauge({
+  name: 'noc_udp_recv_buffer_bytes',
+  help: 'UDP receive buffer size requested vs kernel-granted bytes per collector listener (T-fix-18)',
+  labelNames: ['source', 'kind'],
+  registers: [register],
+});
+
+const udpRecvBufferShortfall = new client.Gauge({
+  name: 'noc_udp_recv_buffer_shortfall',
+  help: '1 when OS kernel capped UDP receive buffer below requested size (raise net.core.rmem_max), else 0',
+  labelNames: ['source'],
+  registers: [register],
+});
+
 // Wire T-fix-8 Redis-down rate-limit degradation hook automatically into Prometheus counter
 onRateLimitRedisDegraded(({ limiter, method }) => {
   rateLimitRedisDegraded.inc({
@@ -112,6 +126,11 @@ for (const source of ['syslog', 'netflow', 'sflow', 'application']) {
   for (const outcome of ['ok', 'dropped', 'parse_error']) {
     ingestMessages.inc({ source, outcome }, 0);
   }
+}
+for (const source of ['syslog', 'netflow', 'ipfix', 'sflow']) {
+  udpRecvBufferBytes.set({ source, kind: 'requested' }, 0);
+  udpRecvBufferBytes.set({ source, kind: 'granted' }, 0);
+  udpRecvBufferShortfall.set({ source }, 0);
 }
 wsConnections.set(0);
 
@@ -172,6 +191,22 @@ function recordIngest(source, outcome, count = 1) {
   const n = Number(count);
   if (!Number.isFinite(n) || n <= 0) return;
   ingestMessages.inc({ source: String(source || 'unknown'), outcome: String(outcome || 'ok') }, n);
+}
+
+/**
+ * Record requested vs OS-granted UDP SO_RCVBUF size for a passive collector socket (T-fix-18).
+ * Sets `noc_udp_recv_buffer_shortfall{source}=1` whenever kernel `net.core.rmem_max` caps the buffer.
+ * @param {string} source
+ * @param {number} requestedBytes
+ * @param {number} grantedBytes
+ */
+function recordUdpBufferStatus(source, requestedBytes, grantedBytes) {
+  const label = String(source || 'unknown');
+  const req = Math.max(0, Number(requestedBytes) || 0);
+  const granted = Math.max(0, Number(grantedBytes) || 0);
+  udpRecvBufferBytes.set({ source: label, kind: 'requested' }, req);
+  udpRecvBufferBytes.set({ source: label, kind: 'granted' }, granted);
+  udpRecvBufferShortfall.set({ source: label }, req > 0 && granted < req ? 1 : 0);
 }
 
 /**
@@ -383,10 +418,13 @@ module.exports = {
   wsConnections,
   tlsCertExpirySeconds,
   rateLimitRedisDegraded,
+  udpRecvBufferBytes,
+  udpRecvBufferShortfall,
   normalizeRouteTemplate,
   metricsMiddleware,
   recordPollResult,
   recordIngest,
+  recordUdpBufferStatus,
   setWsConnections,
   updateDbPoolMetrics,
   updateQueueMetrics,

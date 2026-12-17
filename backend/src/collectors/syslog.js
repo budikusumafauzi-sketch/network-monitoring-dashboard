@@ -237,14 +237,17 @@ async function startSyslogServer(opts) {
     const ip = normalizeIp(remoteAddr);
     if (!opts.isKnownSource(ip)) {
       counters.droppedUnknown += 1;
+      if (opts.onDrop) opts.onDrop('unknown_source', 1);
       return false;
     }
     if (!limiter.allow(ip, nowMs)) {
       counters.droppedRateLimit += 1;
+      if (opts.onDrop) opts.onDrop('rate_limit', 1);
       return false;
     }
     if (queue.length >= maxQueue) {
       counters.droppedOverload += 1;
+      if (opts.onDrop) opts.onDrop('overload', 1);
       return false;
     }
     bumpRate(nowMs);
@@ -267,19 +270,58 @@ async function startSyslogServer(opts) {
     acceptLine(raw, rinfo.address, 'udp');
   });
 
+  const requestedRecvBytes = Math.max(65536, Number(opts.recvBufferBytes) || 4 * 1024 * 1024);
+  let grantedRecvBytes = 0;
   await new Promise((resolve, reject) => {
     udpSock.once('error', reject);
     udpSock.bind(opts.udpPort ?? 5514, host, () => {
       udpSock.removeListener('error', reject);
       try {
-        udpSock.setRecvBufferSize(4 * 1024 * 1024);
+        udpSock.setRecvBufferSize(requestedRecvBytes);
       } catch (_err) {
-        // OS rmem_max may cap buffer size; continue with OS default
+        // OS net.core.rmem_max may cap buffer size; read back actual granted value below
+      }
+      try {
+        grantedRecvBytes = udpSock.getRecvBufferSize();
+      } catch (_err) {
+        grantedRecvBytes = 0;
       }
       resolve();
     });
   });
   const boundUdpPort = udpSock.address().port;
+  const udpRecvBuffer = {
+    source: 'syslog',
+    requestedBytes: requestedRecvBytes,
+    grantedBytes: grantedRecvBytes,
+    shortfall: grantedRecvBytes < requestedRecvBytes,
+  };
+  if (opts.log) {
+    if (udpRecvBuffer.shortfall) {
+      opts.log.warn(
+        {
+          event: 'udp_recv_buffer_shortfall',
+          source: 'syslog',
+          port: boundUdpPort,
+          requested_bytes: requestedRecvBytes,
+          granted_bytes: grantedRecvBytes,
+          hint: 'On Linux hosts set sysctl -w net.core.rmem_max=8388608 to allow 4 MiB SO_RCVBUF',
+        },
+        'Syslog UDP receive buffer capped below requested size by OS kernel'
+      );
+    } else {
+      opts.log.info(
+        {
+          event: 'udp_recv_buffer_configured',
+          source: 'syslog',
+          port: boundUdpPort,
+          requested_bytes: requestedRecvBytes,
+          granted_bytes: grantedRecvBytes,
+        },
+        'Syslog UDP receive buffer configured'
+      );
+    }
+  }
 
   /** @type {net.Server | null} */
   let tcpServer = null;
@@ -373,6 +415,7 @@ async function startSyslogServer(opts) {
       rawIngestRatePerSec: Number((sum5 / 5).toFixed(2)),
       udpPort: boundUdpPort,
       tcpPort: boundTcpPort,
+      udpRecvBuffer,
     };
   };
 
@@ -392,7 +435,7 @@ async function startSyslogServer(opts) {
     }
   };
 
-  return { udpPort: boundUdpPort, tcpPort: boundTcpPort, stats, flushOnce, close };
+  return { udpPort: boundUdpPort, tcpPort: boundTcpPort, udpRecvBuffer, stats, flushOnce, close };
 }
 
 /**

@@ -103,17 +103,27 @@ describe('T-106 Syslog collector and EventLogs ingest (P-07, ADR-18)', () => {
   it('receives real UDP & TCP syslog packets into EventLogs within < 2s, drops debug-7, collapses 60s duplicates', async () => {
     const devMap = new Map([['127.0.0.1', { id: testDev.id, name: testDev.name, hostname: testDev.hostname }]]);
     const statsList = [];
+    const loggedEvents = [];
+    const mockLog = {
+      info: (obj) => loggedEvents.push({ level: 'info', ...obj }),
+      warn: (obj) => loggedEvents.push({ level: 'warn', ...obj }),
+    };
     const srv = await startSyslogServer({
       udpPort: 0,
       tcpPort: 0,
       host: '127.0.0.1',
       flushMs: 50,
+      log: mockLog,
       isKnownSource: (ip) => devMap.has(ip),
       onBatch: async (batch) => {
         const res = await ingestSyslogBatch({ sequelize, models, redis, env, batch, deviceByIp: devMap });
         statsList.push(res);
       },
     });
+    expect(srv.udpRecvBuffer.requestedBytes).toBe(4 * 1024 * 1024);
+    expect(srv.udpRecvBuffer.grantedBytes).toBeGreaterThan(0);
+    expect(typeof srv.udpRecvBuffer.shortfall).toBe('boolean');
+    expect(loggedEvents.some((e) => e.event === 'udp_recv_buffer_configured' || e.event === 'udp_recv_buffer_shortfall')).toBe(true);
 
     const sender = dgram.createSocket('udp4');
     const sendUdp = (line) =>
